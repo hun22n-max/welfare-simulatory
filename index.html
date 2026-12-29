@@ -57,10 +57,10 @@
         무주택 2인·치매 4등급
       </button>
       <button id="presetBtn2" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
-        1억 아파트·2인
+        공시가격 2억 아파트·2인
       </button>
-      <button id="presetBtn3" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
-        20억 부동산(공시가 13억)·2인
+      <button id="presetBtn3" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 transition">
+        공시가격 10억 아파트·2인
       </button>
     </div>
   </div>
@@ -72,6 +72,10 @@
 
     <!-- 좌측 입력 패널 -->
     <section class="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+      <div class="flex items-center justify-between px-1">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">입력 · 조건</span>
+        <span class="text-[11px] text-slate-400">상황 선택 후 연도 비교</span>
+      </div>
 
       <!-- 1. 가구·직역연금 -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
@@ -102,7 +106,7 @@
               <option value="seoul">서울</option>
               <option value="gyeonggi">경기·인천</option>
               <option value="metro">광역시·세종·창원</option>
-              <option value="other" selected>그 외 지역</option>
+              <option value="other" selected>그 외 지역 (농어촌·시골)</option>
             </select>
           </div>
         </div>
@@ -115,9 +119,9 @@
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasPublicPensionExclusion" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-rose-600">
             <span class="text-xs font-medium text-slate-700">
-                직역연금(공무원·사학·군인·별정우체국) 수급/배우자 해당
-                <span class="badge-warn ml-1">배제 경고</span>
-              </span>
+              직역연금(공무원·사학·군인·별정우체국) 수급/배우자 해당
+              <span class="badge-warn ml-1">배제 경고</span>
+            </span>
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasFoodVoucherMember" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600">
@@ -164,7 +168,7 @@
           <input id="realEstate" type="number" min="0" max="300000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold mb-1.5" />
           <input id="realEstateRange" type="range" min="0" max="250000" step="500" value="0" class="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer" />
           <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
-            <span>0</span><span>1억</span><span>13억(시세약20억)</span><span>25억</span>
+            <span>0</span><span>2억(경계)</span><span>10억(탈락테스트)</span><span>25억</span>
           </div>
         </div>
 
@@ -240,9 +244,9 @@
         <label class="flex items-start gap-2 cursor-pointer bg-amber-50/70 border border-amber-200 rounded-xl p-2.5">
           <input id="hasLuxuryCar" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-amber-600">
           <span class="text-xs font-medium text-amber-900 leading-snug">
-              고급자동차(기준 4,000만 원 이상) 보유
-              <span class="block text-[10px] text-amber-700">일반재산 4%가 아닌 고율/월 100% 반영 위험</span>
-            </span>
+            고급자동차(기준 4,000만 원 이상) 보유
+            <span class="block text-[10px] text-amber-700">일반재산 4%가 아닌 고율/월 100% 반영 위험</span>
+          </span>
         </label>
 
         <div>
@@ -287,6 +291,15 @@
 
     <!-- 우측 대시보드 -->
     <section class="lg:col-span-8 space-y-5">
+      <div class="flex items-center justify-between px-1 flex-wrap gap-2">
+        <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">모의 결과</span>
+        <span id="scenarioTag" class="badge-ok">시나리오 확인</span>
+      </div>
+
+      <!-- 탈락 테스트용 안내 배너 -->
+      <div id="testModeBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-950 rounded-xl px-4 py-2.5 text-xs font-semibold">
+        탈락 테스트용 (재산 초과 컷오프 검증) — 공시가격 10억 원 이상 고가 주택 구간이라 생계·주거급여 및 기초연금 탈락/감액이 정상 반영되는지 확인하는 시나리오입니다.
+      </div>
 
       <!-- 경고/방어막 알림 영역 -->
       <div id="alertBox" class="space-y-2"></div>
@@ -393,6 +406,7 @@
       <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-5 space-y-2">
         <h3 class="text-sm font-bold text-amber-900">필수 확인 체크리스트 & 방어막 안내</h3>
         <ul class="list-disc pl-5 text-xs text-amber-950/90 space-y-1.5 leading-relaxed">
+          <li><strong>공시가격 기준 입력:</strong> 부동산 재산은 실거래가가 아닌 공시가격(주택공시가격) 기준으로 입력합니다.</li>
           <li><strong>월세·전세 분리 기록:</strong> 보증금(자산)과 월 차임(지출·주거급여 대상)을 섞지 않고 <code>tenureType</code>(MONTHLY_RENT / JEONSE / OWN)으로 분리합니다.</li>
           <li><strong>수급 희망 이력 관리(5년):</strong> 기초연금 탈락 시 주민센터에서 신청해 두면 향후 5년간 기준선 상향·자산 변동 시 우선 안내받을 수 있습니다.</li>
           <li><strong>증여·은닉 추적 리스크:</strong> 수급 자격을 맞추기 위해 인위적으로 증여·현금화하면 기타(증여)재산으로 남아 조사·환수 대상이 될 수 있습니다.</li>
@@ -429,12 +443,6 @@
 </div>
 
 <script>
-  /**
-   * =========================================================
-   * 1. CONFIG JSON 객체 (내장 폴백 + 외부 config/*.json 병합)
-   * 할루시에이션 제로: 미확인/추정 값은 주석과 meta/UI에 명시
-   * =========================================================
-   */
   const DEFAULT_CONFIG = {
     meta: {
       configVersion: '2026-2027-v2.1',
@@ -449,7 +457,7 @@
         singleMaxMonthly: 349700,
         coupleReductionRate: 0.20,
         coupleMaxMonthly: 559520,
-        npLinkageThresholdEst: 530000, // 추정치 (설명용)
+        npLinkageThresholdEst: 530000,
         basicPropertyDeduction: {
           seoul: 135000000,
           gyeonggi: 135000000,
@@ -523,7 +531,7 @@
   };
 
   let CONFIG = structuredClone(DEFAULT_CONFIG);
-  let configSourceStatus = 'fallback'; // 'external' | 'fallback'
+  let configSourceStatus = 'fallback';
 
   const safeNum = (v, min = 0, max = 999999999) => {
     const n = Number(v);
@@ -576,11 +584,6 @@
     updateUI();
   }
 
-  /**
-   * =========================================================
-   * 2. 핵심 계산 엔진
-   * =========================================================
-   */
   function calculate(input) {
     const warnings = [];
     const bp = CONFIG.basicPension[input.year] || CONFIG.basicPension[2026];
@@ -627,7 +630,6 @@
       warnings.push('가족요양비(월 240,450원)는 재가급여(방문요양 등)와 중복 불가하며, 섬·벽지·천재지변·정신장애 등 예외 사유일 때만 지급됩니다.');
     }
 
-    // A. 기초연금 (만 65세 이상) & 3대 감액 분해
     const isCouple = input.householdSize >= 2;
     const bpLimit = isCouple ? bp.coupleLimit : bp.singleLimit;
     const bpPropDed = bp.basicPropertyDeduction[input.region];
@@ -666,7 +668,6 @@
       bpFinalMonthly = Math.max(0, afterCouple - reversalReduction);
     }
 
-    // B. 기초생활수급자(생계급여) 재산 공제 순서: 주거 → 일반 → 금융
     const lhStdInfo = CONFIG.livelihood.standardMonthly[input.householdSize] || { value: null, isEstimated: true };
     const lhLimit = lhStdInfo.value;
     const lhBasePropDed = CONFIG.livelihood.basicPropertyDeduction[input.region];
@@ -722,14 +723,12 @@
       }
     }
 
-    // C. 비과세종합저축 유지 가능 한도
     const eligibleTaxFreePersons = (input.isAge65Plus || lhEligible) ? Math.min(input.householdSize, 2) : 0;
     const taxFreeStatutoryCap = eligibleTaxFreePersons * CONFIG.taxFreeAccount.limitPerPerson;
     const finNoPenaltyMax = lhReserveDed + longTermSavingsDedWon + Math.max(0, lhBasePropDed - usedPropHousing - usedPropGeneral);
     const taxFreeEligible = lhEligible || bpEligible;
     const taxFreeOptimalMax = taxFreeEligible ? Math.min(taxFreeStatutoryCap, finNoPenaltyMax) : 0;
 
-    // D. 장기요양 & 바우처 & 주거급여 (월세/전세 분리)
     let careMonthly = 0;
     let equipYearly = 0;
     let careLabel = '없음';
@@ -849,11 +848,6 @@
     };
   }
 
-  /**
-   * =========================================================
-   * 3. DOM 바인딩 & UI 렌더링
-   * =========================================================
-   */
   function getInputState() {
     return {
       year: currentYear,
@@ -894,16 +888,21 @@
     $('kpiYearTag').textContent = `${input.year}년`;
     $('voucherYearBadge').textContent = `${input.year}년`;
 
+    const isCutoffTest = input.realEstateMan >= 50000;
+    $('testModeBanner').classList.toggle('hidden', !isCutoffTest);
+    $('scenarioTag').className = isCutoffTest ? 'badge-warn' : 'badge-ok';
+    $('scenarioTag').textContent = isCutoffTest ? '탈락 테스트용 시나리오' : '시나리오 비교 모드';
+
     const res = calculate(input);
     latestResult = res;
     const o = res.output;
 
     if (res.warnings.length > 0) {
       $('alertBox').innerHTML = res.warnings.map(w => `
-          <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs font-medium leading-relaxed">
-            ⚠️ ${w}
-          </div>
-        `).join('');
+        <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs font-medium leading-relaxed">
+          ⚠️ ${w}
+        </div>
+      `).join('');
     } else {
       $('alertBox').innerHTML = '';
     }
@@ -933,83 +932,83 @@
     $('kpiTotalMonthlySub').textContent = `현금 ${fmtMan(o.totalCashMonthly)} + 주거 ${fmtMan(o.housingBenefitMonthly)} + 돌봄·바우처 포함`;
 
     $('pensionBreakdownBody').innerHTML = `
-        <tr>
-          <td class="px-5 py-2.5 font-medium">명목 기준액 (${input.householdSize >= 2 ? '부부 2인' : '단독 1인'})</td>
-          <td class="px-5 py-2.5 text-right font-semibold">${fmtKRW(o.basicPension.nominalBase)}</td>
-          <td class="px-5 py-2.5 text-xs text-slate-500">1인 월 349,700원 기준</td>
-        </tr>
-        <tr>
-          <td class="px-5 py-2.5 text-slate-600">① 국민연금 연계 감액 <span class="badge-est ml-1">추정</span></td>
-          <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.nationalPensionLinkage)}</td>
-          <td class="px-5 py-2.5 text-xs text-slate-500">기준선 약 53만원 초과 시 근사 감액</td>
-        </tr>
-        <tr>
-          <td class="px-5 py-2.5 text-slate-600">② 부부감액 (20%)</td>
-          <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.coupleReduction)}</td>
-          <td class="px-5 py-2.5 text-xs text-slate-500">부부 동시 수급 시 20% 감액(합산 559,520원 상한)</td>
-        </tr>
-        <tr>
-          <td class="px-5 py-2.5 text-slate-600">③ 소득역전방지 감액</td>
-          <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.reversalPrevention)}</td>
-          <td class="px-5 py-2.5 text-xs text-slate-500">기준액 턱걸이 초과분 방지</td>
-        </tr>
-        <tr class="bg-slate-50 font-bold text-slate-900">
-          <td class="px-5 py-2.5">최종 예상 월 기초연금</td>
-          <td class="px-5 py-2.5 text-right text-blue-700">${fmtKRW(o.basicPension.finalMonthly)}</td>
-          <td class="px-5 py-2.5 text-xs text-slate-500">${o.basicPension.eligible ? '지급 가능' : '미지급'}</td>
-        </tr>
-      `;
+      <tr>
+        <td class="px-5 py-2.5 font-medium">명목 기준액 (${input.householdSize >= 2 ? '부부 2인' : '단독 1인'})</td>
+        <td class="px-5 py-2.5 text-right font-semibold">${fmtKRW(o.basicPension.nominalBase)}</td>
+        <td class="px-5 py-2.5 text-xs text-slate-500">1인 월 349,700원 기준</td>
+      </tr>
+      <tr>
+        <td class="px-5 py-2.5 text-slate-600">① 국민연금 연계 감액 <span class="badge-est ml-1">추정</span></td>
+        <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.nationalPensionLinkage)}</td>
+        <td class="px-5 py-2.5 text-xs text-slate-500">기준선 약 53만원 초과 시 근사 감액</td>
+      </tr>
+      <tr>
+        <td class="px-5 py-2.5 text-slate-600">② 부부감액 (20%)</td>
+        <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.coupleReduction)}</td>
+        <td class="px-5 py-2.5 text-xs text-slate-500">부부 동시 수급 시 20% 감액(합산 559,520원 상한)</td>
+      </tr>
+      <tr>
+        <td class="px-5 py-2.5 text-slate-600">③ 소득역전방지 감액</td>
+        <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.reversalPrevention)}</td>
+        <td class="px-5 py-2.5 text-xs text-slate-500">기준액 턱걸이 초과분 방지</td>
+      </tr>
+      <tr class="bg-slate-50 font-bold text-slate-900">
+        <td class="px-5 py-2.5">최종 예상 월 기초연금</td>
+        <td class="px-5 py-2.5 text-right text-blue-700">${fmtKRW(o.basicPension.finalMonthly)}</td>
+        <td class="px-5 py-2.5 text-xs text-slate-500">${o.basicPension.eligible ? '지급 가능' : '미지급'}</td>
+      </tr>
+    `;
 
     const lhBadge = $('livelihoodEstBadge');
     lhBadge.className = o.livelihood.standardIsEstimated ? 'badge-est' : 'badge-ok';
     lhBadge.textContent = o.livelihood.standardIsEstimated ? '기준액 추정/미확인 포함' : '2인 생계급여 확인값(1,343,773원)';
 
     $('livelihoodBreakdownBody').innerHTML = `
-        <tr>
-          <td class="px-5 py-2.5 font-medium">1단계: 주거용재산 초과분 (보증금 95% 포함)</td>
-          <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.housingExcess)}</td>
-          <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.housingConvMonthly)} <span class="text-[10px] text-slate-400">(1.04%)</span></td>
-        </tr>
-        <tr>
-          <td class="px-5 py-2.5 font-medium">2단계: 일반재산 초과분 (회원권·고급차 포함)</td>
-          <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.generalExcess)}</td>
-          <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.generalConvMonthly)} <span class="text-[10px] text-slate-400">(4.17%)</span></td>
-        </tr>
-        <tr>
-          <td class="px-5 py-2.5 font-medium">3단계: 금융재산 초과분 (생활준비금 500만+장기저축+잔여기본재산)</td>
-          <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.financialExcess)}</td>
-          <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.financialConvMonthly)} <span class="text-[10px] text-slate-400">(6.26%)</span></td>
-        </tr>
-        <tr>
-          <td class="px-5 py-2.5 text-slate-600">+ 월 이자소득(예금 ${input.interestRate}%) + 국민연금·기타소득</td>
-          <td class="px-5 py-2.5 text-right">-</td>
-          <td class="px-5 py-2.5 text-right">${fmtKRW(o.taxFreeAccount.estimatedMonthlyInterestIncome + input.nationalPensionMan * 10000 + input.otherIncomeMan * 10000)}</td>
-        </tr>
-        <tr class="bg-slate-50 font-bold text-slate-900">
-          <td class="px-5 py-2.5">최종 월 소득인정액 (기준: ${fmtKRW(o.livelihood.standardLimit)})</td>
-          <td class="px-5 py-2.5 text-right">${o.livelihood.status}</td>
-          <td class="px-5 py-2.5 text-right ${o.livelihood.eligible ? 'text-emerald-700' : 'text-rose-600'}">${fmtKRW(o.livelihood.totalIncomeRecog)}</td>
-        </tr>
-      `;
+      <tr>
+        <td class="px-5 py-2.5 font-medium">1단계: 주거용재산 초과분 (보증금 95% 포함)</td>
+        <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.housingExcess)}</td>
+        <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.housingConvMonthly)} <span class="text-[10px] text-slate-400">(1.04%)</span></td>
+      </tr>
+      <tr>
+        <td class="px-5 py-2.5 font-medium">2단계: 일반재산 초과분 (회원권·고급차 포함)</td>
+        <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.generalExcess)}</td>
+        <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.generalConvMonthly)} <span class="text-[10px] text-slate-400">(4.17%)</span></td>
+      </tr>
+      <tr>
+        <td class="px-5 py-2.5 font-medium">3단계: 금융재산 초과분 (생활준비금 500만+장기저축+잔여기본재산)</td>
+        <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.financialExcess)}</td>
+        <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.financialConvMonthly)} <span class="text-[10px] text-slate-400">(6.26%)</span></td>
+      </tr>
+      <tr>
+        <td class="px-5 py-2.5 text-slate-600">+ 월 이자소득(예금 ${input.interestRate}%) + 국민연금·기타소득</td>
+        <td class="px-5 py-2.5 text-right">-</td>
+        <td class="px-5 py-2.5 text-right">${fmtKRW(o.taxFreeAccount.estimatedMonthlyInterestIncome + input.nationalPensionMan * 10000 + input.otherIncomeMan * 10000)}</td>
+      </tr>
+      <tr class="bg-slate-50 font-bold text-slate-900">
+        <td class="px-5 py-2.5">최종 월 소득인정액 (기준: ${fmtKRW(o.livelihood.standardLimit)})</td>
+        <td class="px-5 py-2.5 text-right">${o.livelihood.status}</td>
+        <td class="px-5 py-2.5 text-right ${o.livelihood.eligible ? 'text-emerald-700' : 'text-rose-600'}">${fmtKRW(o.livelihood.totalIncomeRecog)}</td>
+      </tr>
+    `;
 
     $('voucherSummaryList').innerHTML = `
-        <div class="flex justify-between"><span>문화누리카드 (연간)</span><span class="font-bold">${fmtKRW(o.vouchers.cultureYearly)}</span></div>
-        <div class="flex justify-between">
-          <span>농식품 바우처 (${input.year}년 월/연)</span>
-          <span class="font-bold">${o.vouchers.foodEligible ? (o.vouchers.foodMonthly === null ? '<span class="badge-est">미확인(6~10인)</span>' : `${fmtKRW(o.vouchers.foodMonthly)} / 연 ${fmtKRW(o.vouchers.foodYearly)}`) : '대상 제외'}</span>
-        </div>
-        <div class="text-[11px] text-slate-500 pl-2">└ ${o.vouchers.foodNote}</div>
-        <div class="flex justify-between"><span>에너지바우처 (연간)</span><span class="font-bold">${fmtKRW(o.vouchers.energyYearly)}</span></div>
-        <div class="flex justify-between pt-2 border-t border-slate-100 font-bold text-slate-900">
-          <span>확인된 바우처 연 합계</span><span>${fmtKRW(o.vouchers.totalYearly)}</span>
-        </div>
-      `;
+      <div class="flex justify-between"><span>문화누리카드 (연간)</span><span class="font-bold">${fmtKRW(o.vouchers.cultureYearly)}</span></div>
+      <div class="flex justify-between">
+        <span>농식품 바우처 (${input.year}년 월/연)</span>
+        <span class="font-bold">${o.vouchers.foodEligible ? (o.vouchers.foodMonthly === null ? '<span class="badge-est">미확인(6~10인)</span>' : `${fmtKRW(o.vouchers.foodMonthly)} / 연 ${fmtKRW(o.vouchers.foodYearly)}`) : '대상 제외'}</span>
+      </div>
+      <div class="text-[11px] text-slate-500 pl-2">└ ${o.vouchers.foodNote}</div>
+      <div class="flex justify-between"><span>에너지바우처 (연간)</span><span class="font-bold">${fmtKRW(o.vouchers.energyYearly)}</span></div>
+      <div class="flex justify-between pt-2 border-t border-slate-100 font-bold text-slate-900">
+        <span>확인된 바우처 연 합계</span><span>${fmtKRW(o.vouchers.totalYearly)}</span>
+      </div>
+    `;
 
     $('taxFreeWarningBody').innerHTML = `
-        <p><strong>1) 이자소득세 면제:</strong> 연 <strong>${fmtKRW(o.taxFreeAccount.estimatedAnnualTaxSaved)}</strong> 절세 효과(15.4% 비과세).</p>
-        <p class="text-rose-700"><strong>2) 원금·이자 조사 반영 경고:</strong> 비과세 통장이더라도 <strong>원금은 금융재산</strong>으로, 발생 이자(월 약 <strong>${fmtKRW(o.taxFreeAccount.estimatedMonthlyInterestIncome)}</strong>)는 <strong>재산소득</strong>으로 잡혀 생계급여가 그만큼 차감됩니다.</p>
-        <p><strong>3) 장기요양:</strong> ${o.care.label} · ${o.care.copayNote}</p>
-      `;
+      <p><strong>1) 이자소득세 면제:</strong> 연 <strong>${fmtKRW(o.taxFreeAccount.estimatedAnnualTaxSaved)}</strong> 절세 효과(15.4% 비과세).</p>
+      <p class="text-rose-700"><strong>2) 원금·이자 조사 반영 경고:</strong> 비과세 통장이더라도 <strong>원금은 금융재산</strong>으로, 발생 이자(월 약 <strong>${fmtKRW(o.taxFreeAccount.estimatedMonthlyInterestIncome)}</strong>)는 <strong>재산소득</strong>으로 잡혀 생계급여가 그만큼 차감됩니다.</p>
+      <p><strong>3) 장기요양:</strong> ${o.care.label} · ${o.care.copayNote}</p>
+    `;
 
     $('jsonOutput').textContent = JSON.stringify(res, null, 2);
   }
@@ -1040,6 +1039,9 @@
               ? 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition'
               : 'px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition';
     }
+    const realEstateVal = p.realEstateMan ?? p.realEstate ?? 0;
+    const finAssetVal = p.financialAssetMan ?? p.financialAsset ?? 5800;
+
     $('householdSize').value = String(p.householdSize ?? 2);
     $('region').value = p.region ?? 'other';
     $('isAge65Plus').checked = p.isAge65Plus ?? true;
@@ -1049,13 +1051,13 @@
     $('housingType').value = p.housingType ?? 'rent_monthly';
     $('deposit').value = p.depositMan ?? p.deposit ?? 0;
     $('monthlyRent').value = p.monthlyRentMan ?? p.monthlyRent ?? 0;
-    $('realEstate').value = p.realEstateMan ?? p.realEstate ?? 0;
-    $('realEstateRange').value = Math.min(250000, p.realEstateMan ?? p.realEstate ?? 0);
+    $('realEstate').value = realEstateVal;
+    $('realEstateRange').value = Math.min(250000, realEstateVal);
     $('generalRealEstate').value = p.generalRealEstateMan ?? p.generalRealEstate ?? 0;
     $('recognizedDebt').value = p.recognizedDebtMan ?? p.recognizedDebt ?? 0;
     $('unrecognizedDebt').value = p.unrecognizedDebtMan ?? p.unrecognizedDebt ?? 0;
-    $('financialAsset').value = p.financialAssetMan ?? p.financialAsset ?? 5800;
-    $('financialAssetRange').value = Math.min(20000, p.financialAssetMan ?? p.financialAsset ?? 5800);
+    $('financialAsset').value = finAssetVal;
+    $('financialAssetRange').value = Math.min(20000, finAssetVal);
     $('interestRate').value = p.interestRate ?? 3.0;
     $('longTermSavings').value = p.longTermSavingsMan ?? p.longTermSavings ?? 0;
     $('nationalPension').value = p.nationalPensionMan ?? p.nationalPension ?? 0;
@@ -1070,16 +1072,16 @@
 
   $('resetBtn').addEventListener('click', () => applyPreset({}));
   $('presetBtn1').addEventListener('click', () => applyPreset({
-    year: '2026', householdSize: 2, region: 'other', housingType: 'rent_monthly',
+    year: currentYear, householdSize: 2, region: 'other', housingType: 'rent_monthly',
     deposit: 0, monthlyRent: 0, realEstate: 0, financialAsset: 5800, careGrade: 4, careServiceType: 'home', hasDementia: true
   }));
   $('presetBtn2').addEventListener('click', () => applyPreset({
-    year: '2026', householdSize: 2, region: 'other', housingType: 'own',
-    realEstate: 10000, financialAsset: 500, careGrade: 4, careServiceType: 'home', hasDementia: true
+    year: currentYear, householdSize: 2, region: 'other', housingType: 'own',
+    realEstate: 20000, financialAsset: 500, careGrade: 4, careServiceType: 'home', hasDementia: true
   }));
   $('presetBtn3').addEventListener('click', () => applyPreset({
-    year: '2026', householdSize: 2, region: 'seoul', housingType: 'own',
-    realEstate: 130000, financialAsset: 0, careGrade: 0, hasDementia: false
+    year: currentYear, householdSize: 2, region: 'seoul', housingType: 'own',
+    realEstate: 100000, financialAsset: 0, careGrade: 0, hasDementia: false
   }));
 
   $('realEstate').addEventListener('input', () => { $('realEstateRange').value = Math.min(250000, safeNum($('realEstate').value)); updateUI(); });
@@ -1153,7 +1155,6 @@
     }
   });
 
-  // 최초 실행: 외부 config 로드 시도 후 폴백
   loadYearConfig(currentYear);
 </script>
 </body>

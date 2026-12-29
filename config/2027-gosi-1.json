@@ -1,0 +1,124 @@
+{
+  "meta": {
+    "configVersion": "2027-gosi-1-draft",
+    "year": 2027,
+    "inheritedFrom": "2026-gosi-1.json",
+    "effectiveDate": "2027-01-01",
+    "sourceNote": "2027년 농식품 바우처 단가·20% 이월·수산물 포함 기준 반영 초안. 기초연금·생계급여·장기요양 단가는 공식 고시 반영 전까지 2026년 참조 또는 null 처리.",
+    "disclaimer": "본 설정 파일은 모의계산 초안이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시를 따릅니다.",
+    "fieldSources": {
+      "foodVoucherMonthly.2027": "confirmed_draft_2027",
+      "basicPension.2027": "pending_official_gosi_fallback_2026",
+      "livelihood.standardMonthly": "partial_estimated_or_null"
+    }
+  },
+  "basicPension": {
+    "2027": {
+      "isEstimated": true,
+      "fallbackYear": 2026,
+      "singleLimit": 2470000,
+      "coupleLimit": 3952000,
+      "singleMaxMonthly": 349700,
+      "coupleReductionRate": 0.20,
+      "coupleMaxMonthly": 559520,
+      "npLinkageThresholdEst": 530000,
+      "basicPropertyDeduction": {
+        "seoul": 135000000,
+        "gyeonggi": 135000000,
+        "metro": 135000000,
+        "other": 85000000
+      },
+      "financialDeduction": 20000000,
+      "annualConversionRate": 0.04
+    }
+  },
+  "livelihood": {
+    "standardMonthly": {
+      "1": { "value": 820000, "isEstimated": true },
+      "2": { "value": 1343773, "isEstimated": true },
+      "3": { "value": null, "isEstimated": true },
+      "4": { "value": null, "isEstimated": true },
+      "5": { "value": null, "isEstimated": true },
+      "6": { "value": null, "isEstimated": true },
+      "7": { "value": null, "isEstimated": true },
+      "8": { "value": null, "isEstimated": true },
+      "9": { "value": null, "isEstimated": true },
+      "10": { "value": null, "isEstimated": true }
+    },
+    "basicPropertyDeduction": {
+      "seoul": 99000000,
+      "gyeonggi": 80000000,
+      "metro": 77000000,
+      "other": 53000000
+    },
+    "livingReserveDeduction": 5000000,
+    "longTermSavingsYearlyDed": 5000000,
+    "longTermSavingsMaxDed": 15000000,
+    "rates": {
+      "housingMonthly": 0.0104,
+      "generalMonthly": 0.0417,
+      "financialMonthly": 0.0626,
+      "depositReflectRate": 0.95
+    }
+  },
+  "housingBenefitCapMonthly": {
+    "seoul": 414000,
+    "gyeonggi": 335000,
+    "metro": 275000,
+    "other": 238000
+  },
+  "longTermCare": {
+    "monthlyLimit": {
+      "0": 0,
+      "1": 2512900,
+      "2": 2331200,
+      "3": 1528200,
+      "4": 1409700,
+      "5": 1208900
+    },
+    "welfareEquipYearly": 1600000,
+    "familyAllowanceMonthly": 240450
+  },
+  "cultureVoucher": {
+    "perPersonYearly": 150000,
+    "bonusAgeYearly": 160000
+  },
+  "foodVoucherMonthly": {
+    "2026": {
+      "1": 40000,
+      "2": 65000,
+      "3": 83000,
+      "4": 100000,
+      "5": 116000,
+      "6": null,
+      "7": null,
+      "8": null,
+      "9": null,
+      "10": null
+    },
+    "2027": {
+      "1": 50000,
+      "2": 81000,
+      "3": 103000,
+      "4": 125000,
+      "5": 145000,
+      "6": 163000,
+      "7": 181000,
+      "8": 198000,
+      "9": 216000,
+      "10": 233000
+    }
+  },
+  "energyVoucherYearly": {
+    "1": 295200,
+    "2": 407500,
+    "3": 532700,
+    "4": 701300
+  },
+  "taxFreeAccount": {
+    "limitPerPerson": 50000000,
+    "deadline": "2028-12-31",
+    "taxRateExempted": 0.154
+  },
+  "luxuryCarThresholdWon": 40000000
+}
