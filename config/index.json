@@ -1,1 +1,32 @@
-
+{
+  "schemaVersion": "manifest-v1.0",
+  "project": "welfare-simulator",
+  "defaultYear": "2026",
+  "failClosedPolicy": {
+    "onFetchError": "fallback_to_embedded_or_2026",
+    "onSchemaError": "mark_fallback_and_warn",
+    "persistInputsInUrl": false,
+    "persistInputsInStorage": false
+  },
+  "availableYears": [
+    {
+      "year": "2026",
+      "file": "./config/2026-gosi-1.json",
+      "status": "active",
+      "isEstimatedConfig": true,
+      "lastVerifiedAt": "2026-12-29",
+      "officialSourceUrl": "https://www.bokjiro.go.kr",
+      "note": "2인 생계급여·바우처·주거급여 상한 등 확인값 반영, 3인+ 생계급여 및 6~10인 농식품 바우처는 null/추정"
+    },
+    {
+      "year": "2027",
+      "file": "./config/2027-gosi-1.json",
+      "status": "draft_estimated",
+      "isEstimatedConfig": true,
+      "inheritedFrom": "2026",
+      "lastVerifiedAt": "2026-12-29",
+      "officialSourceUrl": "https://www.bokjiro.go.kr",
+      "note": "농식품 바우처 2027년 단가·이월(20%)·수산물 반영, 기초연금·생계급여·장기요양은 미확인으로 2026년 참조"
+    }
+  ]
+}
