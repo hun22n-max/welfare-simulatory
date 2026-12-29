@@ -86,6 +86,8 @@ jobs:
           mkdir -p _site
           cp index.html LICENSE README.md _site/ 2>/dev/null || true
           cp -r config _site/config
+          [ -d assets ] && cp -r assets _site/assets || true
+          [ -d docs ] && cp -r docs _site/docs || true
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

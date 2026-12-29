@@ -1,0 +1,418 @@
+/**
+ * welfare-simulatory/assets/js/ui.js
+ * - DOM 렌더링, 5단계 정밀심사 사다리, 탈락 사유 분해, JSON 스냅샷 입출력 모듈
+ */
+
+import { fmtMan, fmtWon } from './engine.js';
+
+const REGION_LABELS = {
+    seoul: '서울특별시',
+    gyeonggi: '경기도',
+    metro: '광역시·특례시',
+    other: '그 외 지역(농어촌 등)'
+};
+
+const TENURE_LABELS = {
+    OWN: '자가(공시지가 기준)',
+    JEONSE: '전세(보증금 95% 반영)',
+    MONTHLY_RENT: '월세(보증금+월 차임)'
+};
+
+export const PRESETS = {
+    homeless_dementia: {
+        label: '무주택 2인·치매 4등급',
+        householdSize: 2,
+        isCouple: true,
+        region: 'other',
+        tenureType: 'JEONSE',
+        housingEstateMan: 0,
+        generalEstateMan: 0,
+        depositMan: 8000,
+        monthlyRentMan: 0,
+        financialMan: 3000,
+        membershipMan: 0,
+        recognizedDebtMan: 0,
+        unrecognizedDebtMan: 0,
+        npMonthlyMan: 45,
+        otherIncomeMan: 0,
+        interestRatePct: 2.5,
+        careGrade: 4,
+        hasDementia: true,
+        hasOccupationalPension: false,
+        hasLuxuryCar: false,
+        hasFoodVoucherMember: false,
+        hasBonusAge: true,
+        hasHighIncomeSupporter: false,
+        hasGiftOrTransferRisk: false,
+        hasRareOrChronicDisease: false
+    },
+    apt_200m: {
+        label: '공시가격 2억 아파트·2인',
+        householdSize: 2,
+        isCouple: true,
+        region: 'seoul',
+        tenureType: 'OWN',
+        housingEstateMan: 20000,
+        generalEstateMan: 0,
+        depositMan: 0,
+        monthlyRentMan: 0,
+        financialMan: 5000,
+        membershipMan: 0,
+        recognizedDebtMan: 4000,
+        unrecognizedDebtMan: 0,
+        npMonthlyMan: 80,
+        otherIncomeMan: 0,
+        interestRatePct: 2.5,
+        careGrade: 0,
+        hasDementia: false,
+        hasOccupationalPension: false,
+        hasLuxuryCar: false,
+        hasFoodVoucherMember: false,
+        hasBonusAge: false,
+        hasHighIncomeSupporter: false,
+        hasGiftOrTransferRisk: false,
+        hasRareOrChronicDisease: true
+    },
+    apt_1000m: {
+        label: '공시가격 10억 아파트·2인',
+        householdSize: 2,
+        isCouple: true,
+        region: 'seoul',
+        tenureType: 'OWN',
+        housingEstateMan: 100000,
+        generalEstateMan: 3000,
+        depositMan: 0,
+        monthlyRentMan: 0,
+        financialMan: 15000,
+        membershipMan: 3000,
+        recognizedDebtMan: 10000,
+        unrecognizedDebtMan: 2000,
+        npMonthlyMan: 160,
+        otherIncomeMan: 40,
+        interestRatePct: 3.0,
+        careGrade: 0,
+        hasDementia: false,
+        hasOccupationalPension: false,
+        hasLuxuryCar: true,
+        hasFoodVoucherMember: false,
+        hasBonusAge: false,
+        hasHighIncomeSupporter: true,
+        hasGiftOrTransferRisk: true,
+        hasRareOrChronicDisease: false
+    }
+};
+
+function el(id) {
+    return document.getElementById(id);
+}
+
+function setText(id, text) {
+    const node = el(id);
+    if (node) node.textContent = text;
+}
+
+function numVal(id, fallback = 0) {
+    const node = el(id);
+    if (!node) return fallback;
+    const v = Number(node.value);
+    return Number.isFinite(v) ? v : fallback;
+}
+
+function boolVal(id) {
+    const node = el(id);
+    return Boolean(node && node.checked);
+}
+
+export function readInputFromDOM() {
+    return {
+        householdSize: numVal('householdSize', 2),
+        isCouple: boolVal('isCouple'),
+        region: el('region')?.value || 'seoul',
+        tenureType: el('tenureType')?.value || 'OWN',
+        housingEstateMan: numVal('housingEstateMan', 0),
+        generalEstateMan: numVal('generalEstateMan', 0),
+        depositMan: numVal('depositMan', 0),
+        monthlyRentMan: numVal('monthlyRentMan', 0),
+        financialMan: numVal('financialMan', 0),
+        membershipMan: numVal('membershipMan', 0),
+        recognizedDebtMan: numVal('recognizedDebtMan', 0),
+        unrecognizedDebtMan: numVal('unrecognizedDebtMan', 0),
+        npMonthlyMan: numVal('npMonthlyMan', 0),
+        otherIncomeMan: numVal('otherIncomeMan', 0),
+        interestRatePct: numVal('interestRatePct', 2.5),
+        careGrade: numVal('careGrade', 0),
+        hasDementia: boolVal('hasDementia'),
+        hasOccupationalPension: boolVal('hasOccupationalPension'),
+        hasLuxuryCar: boolVal('hasLuxuryCar'),
+        hasFoodVoucherMember: boolVal('hasFoodVoucherMember'),
+        hasBonusAge: boolVal('hasBonusAge'),
+        hasHighIncomeSupporter: boolVal('hasHighIncomeSupporter'),
+        hasGiftOrTransferRisk: boolVal('hasGiftOrTransferRisk'),
+        hasRareOrChronicDisease: boolVal('hasRareOrChronicDisease')
+    };
+}
+
+export function applyInputToDOM(preset) {
+    const mapNum = [
+        'householdSize',
+        'housingEstateMan',
+        'generalEstateMan',
+        'depositMan',
+        'monthlyRentMan',
+        'financialMan',
+        'membershipMan',
+        'recognizedDebtMan',
+        'unrecognizedDebtMan',
+        'npMonthlyMan',
+        'otherIncomeMan',
+        'interestRatePct',
+        'careGrade'
+    ];
+    for (const key of mapNum) {
+        const node = el(key);
+        if (node && preset[key] !== undefined) node.value = String(preset[key]);
+    }
+    const mapBool = [
+        'isCouple',
+        'hasDementia',
+        'hasOccupationalPension',
+        'hasLuxuryCar',
+        'hasFoodVoucherMember',
+        'hasBonusAge',
+        'hasHighIncomeSupporter',
+        'hasGiftOrTransferRisk',
+        'hasRareOrChronicDisease'
+    ];
+    for (const key of mapBool) {
+        const node = el(key);
+        if (node && preset[key] !== undefined) node.checked = Boolean(preset[key]);
+    }
+    if (el('region') && preset.region) el('region').value = preset.region;
+    if (el('tenureType') && preset.tenureType) el('tenureType').value = preset.tenureType;
+    syncTenureFields();
+}
+
+export function syncTenureFields() {
+    const tenure = el('tenureType')?.value || 'OWN';
+    const ownBox = el('ownEstateField');
+    const depositBox = el('depositField');
+    const rentBox = el('monthlyRentField');
+
+    if (ownBox) ownBox.classList.toggle('hidden', tenure !== 'OWN');
+    if (depositBox) depositBox.classList.toggle('hidden', tenure === 'OWN');
+    if (rentBox) rentBox.classList.toggle('hidden', tenure !== 'MONTHLY_RENT');
+}
+
+function renderTierLadder(result) {
+    const container = el('tierLadder');
+    if (!container) return;
+
+    const audit = result.precisionAudit;
+    const limits = audit.tierLimits || {};
+    const incomeRecog = result.livelihood.incomeRecogWon;
+    const assetBlocked = audit.flags.hasLuxuryCar || audit.flags.hasMembership;
+    const supporterBlocked = audit.flags.hasHighIncomeSupporter;
+
+    const steps = [
+        {
+            key: 'livelihood',
+            title: '1단계 · 생계',
+            rate: '32%',
+            limit: limits.livelihood,
+            ok: audit.eligibleLivelihood,
+            blocked: assetBlocked || supporterBlocked,
+            active: audit.finalTier.startsWith('1단계')
+        },
+        {
+            key: 'medical',
+            title: '2단계 · 의료',
+            rate: '40%',
+            limit: limits.medical,
+            ok: audit.eligibleMedical,
+            blocked: assetBlocked || supporterBlocked,
+            active: audit.finalTier.startsWith('2단계')
+        },
+        {
+            key: 'housing',
+            title: '3단계 · 주거',
+            rate: '48%',
+            limit: limits.housing,
+            ok: audit.eligibleHousing,
+            blocked: assetBlocked,
+            active: audit.finalTier.startsWith('3단계')
+        },
+        {
+            key: 'nearPoor',
+            title: '4단계 · 의료차상위',
+            rate: '50%',
+            limit: limits.nearPoor,
+            ok: audit.eligibleMedicalNearPoor,
+            blocked: assetBlocked || !audit.flags.hasRareOrChronicDisease,
+            active: audit.finalTier.startsWith('4단계')
+        },
+        {
+            key: 'general',
+            title: '5단계 · 일반/탈락',
+            rate: '50%+',
+            limit: null,
+            ok: false,
+            blocked: false,
+            active: audit.finalTier.startsWith('5단계')
+        }
+    ];
+
+    container.innerHTML = steps
+        .map((s) => {
+            const cls = ['tier-step'];
+            if (s.active) cls.push('tier-step--active');
+            if (s.ok) cls.push('tier-step--pass');
+            else if (s.blocked) cls.push('tier-step--blocked');
+            else if (s.limit && incomeRecog <= s.limit * 1.1) cls.push('tier-step--borderline');
+
+            const statusLabel = s.ok
+                ? '충족'
+                : s.key === 'general'
+                    ? (s.active ? '현재 위치' : '기준선')
+                    : s.blocked
+                        ? '제약/요건확인'
+                        : '초과';
+
+            const limitText = s.limit ? `선정 ${fmtMan(s.limit)}` : '차상위 초과·일반';
+
+            return `
+        <div class="${cls.join(' ')}">
+          <div class="flex items-center justify-between gap-1 mb-1">
+            <span class="text-xs font-bold">${s.title}</span>
+            <span class="badge-tier">${s.rate}</span>
+          </div>
+          <div class="text-[11px] font-semibold">${statusLabel}</div>
+          <div class="text-[10px] opacity-80 mt-0.5">${limitText}</div>
+          ${s.active ? '<div class="tier-pin mt-1.5">현재 판정</div>' : ''}
+        </div>
+      `;
+        })
+        .join('');
+}
+
+function renderDisqualifiers(result) {
+    const listNode = el('disqualifierList');
+    if (!listNode) return;
+
+    const list = result.precisionAudit.disqualifiers || [];
+    if (list.length === 0) {
+        listNode.innerHTML = '<li class="text-emerald-700 font-medium">현재 입력 기준 치명적 배제 사유 없음(공식 심사 서류 확인 필요)</li>';
+        return;
+    }
+    listNode.innerHTML = list.map((item) => `<li class="text-red-700 font-medium">• ${item}</li>`).join('');
+}
+
+export function renderAll(year, configMeta, result, input) {
+    setText('configStatusBadge', `${year}년 · ${configMeta.fileName} (${configMeta.sourceStatus === 'external' ? '고시연동' : '내장폴백'})`);
+    setText('heroFinalTier', result.precisionAudit.finalTier);
+    setText('heroRegionLabel', REGION_LABELS[result.region] || result.region);
+    setText('heroTenureLabel', TENURE_LABELS[result.tenureType] || result.tenureType);
+
+    const gap = result.precisionAudit.gapToNearPoor;
+    setText(
+        'heroGapText',
+        gap === null
+            ? '기준중위소득 미확인'
+            : gap > 0
+                ? `차상위(50%) 기준선 대비 월 ${fmtWon(gap)} 초과`
+                : '차상위(50%) 소득 기준선 이내'
+    );
+
+    renderTierLadder(result);
+    renderDisqualifiers(result);
+
+    setText('incomeRecogVal', fmtWon(result.livelihood.incomeRecogWon));
+    setText('basicPensionVal', `${fmtWon(result.basicPension.finalMonthly)} / 월`);
+    setText('housingBenefitVal', `${fmtWon(result.livelihood.housingBenefitEst)} / 월`);
+    setText('livelihoodCashVal', `${fmtWon(result.livelihood.cashBenefitEst)} / 월`);
+    setText('careLimitVal', `${fmtWon(result.longTermCare.careLimitMonthly)} / 월`);
+    setText('taxSavedVal', `${fmtWon(result.taxFreeAccount.taxSavedYearlyWon)} / 연`);
+
+    setText('dedHousingEq', fmtWon(result.propertyDeductionOrder.housing.monthlyEq));
+    setText('dedGeneralEq', fmtWon(result.propertyDeductionOrder.general.monthlyEq));
+    setText('dedFinancialEq', fmtWon(result.propertyDeductionOrder.financial.monthlyEq));
+    setText('unabsorbedDebtVal', fmtWon(result.propertyDeductionOrder.remainingDebtUnabsorbed));
+    setText('unrecognizedDebtVal', fmtWon(result.propertyDeductionOrder.unrecognizedDebtWon));
+
+    const snapshot = {
+        meta: { year, fileName: configMeta.fileName, sourceStatus: configMeta.sourceStatus },
+        input,
+        output: result
+    };
+    const jsonBox = el('jsonSnapshotBox');
+    if (jsonBox) jsonBox.value = JSON.stringify(snapshot, null, 2);
+}
+
+export function bindEvents({ onYearChange, onPresetSelect, onStateChange, onReset }) {
+    document.querySelectorAll('[data-year-btn]').forEach((btn) => {
+        btn.addEventListener('click', () => onYearChange(btn.dataset.yearBtn));
+    });
+
+    document.querySelectorAll('[data-preset-key]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.presetKey;
+            if (PRESETS[key]) {
+                applyInputToDOM(PRESETS[key]);
+                onPresetSelect?.(key);
+                onStateChange();
+            }
+        });
+    });
+
+    el('tenureType')?.addEventListener('change', () => {
+        syncTenureFields();
+        onStateChange();
+    });
+
+    el('quickRegionSwitch')?.addEventListener('change', (e) => {
+        if (el('region')) el('region').value = e.target.value;
+        onStateChange();
+    });
+
+    const formArea = el('simulatorInputs');
+    formArea?.addEventListener('input', () => onStateChange());
+    formArea?.addEventListener('change', () => onStateChange());
+
+    el('btnReset')?.addEventListener('click', () => {
+        onReset?.();
+    });
+
+    el('btnCopyJson')?.addEventListener('click', async () => {
+        const text = el('jsonSnapshotBox')?.value || '';
+        try {
+            await navigator.clipboard.writeText(text);
+            setText('jsonActionMsg', 'JSON 스냅샷을 클립보드에 복사했습니다.');
+        } catch (_e) {
+            setText('jsonActionMsg', '복사 권한이 없어 텍스트 영역에서 직접 복사해 주세요.');
+        }
+    });
+
+    el('btnDownloadJson')?.addEventListener('click', () => {
+        const text = el('jsonSnapshotBox')?.value || '{}';
+        const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'welfare-precision-snapshot.json';
+        a.click();
+        URL.revokeObjectURL(url);
+        setText('jsonActionMsg', 'JSON 파일을 다운로드했습니다.');
+    });
+
+    el('btnRestoreJson')?.addEventListener('click', () => {
+        try {
+            const parsed = JSON.parse(el('jsonSnapshotBox')?.value || '{}');
+            if (parsed.input) {
+                applyInputToDOM(parsed.input);
+                onStateChange();
+                setText('jsonActionMsg', 'JSON 스냅샷 입력값을 복원했습니다.');
+            }
+        } catch (_e) {
+            setText('jsonActionMsg', 'JSON 형식이 올바르지 않습니다.');
+        }
+    });
+}
