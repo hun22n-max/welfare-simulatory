@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026~2027 노후·기초복지 통합 시뮬레이터 (v2.1)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    input[type="range"] { accent-color: #2563eb; }
+    .badge-est { display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; border-radius: 0.375rem; font-size: 0.65rem; font-weight: 700; background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+    .badge-ok { display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; border-radius: 0.375rem; font-size: 0.65rem; font-weight: 700; background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+    .badge-warn { display: inline-flex; align-items: center; padding: 0.1rem 0.4rem; border-radius: 0.375rem; font-size: 0.65rem; font-weight: 700; background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+  <!-- 상단 고정 법적 면책 배너 -->
+  <div class="bg-slate-900 text-slate-200 text-[11px] sm:text-xs py-2 px-4 text-center leading-relaxed">
+    <span class="font-bold text-amber-300">[법적 면책 · 할루시에이션 제로 고지]</span>
+    본 시뮬레이터는 공개된 2026~2027년 기준 및 대화 내 확인값만 반영한 모의계산기이며 법적 효력이 없습니다.
+    <span class="text-amber-200">미확인 항목은 '추정치/사용자 직접입력'</span>으로 표기합니다. 최종 수급 여부·금액은 복지로·보건복지부·국민건강보험공단·지자체 공식 심사를 따릅니다.
+  </div>
+
+  <!-- 상단 헤더 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 text-white font-bold text-sm shadow-sm">복</span>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
+            2026~2027 노후·기초복지 통합 시뮬레이터
+          </h1>
+          <span id="configVersionBadge" class="text-[11px] font-mono bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">v2.1</span>
+        </div>
+        <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+          기초연금 · 기초생활수급자 · 장기요양 · 비과세종합저축 · 바우처 · 월세/전세 분리 검증 대시보드
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <!-- 기준 연도 토글 -->
+        <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200" role="group" aria-label="기준 연도 선택">
+          <button id="yearBtn2026" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition">2026년</button>
+          <button id="yearBtn2027" type="button" class="px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition">2027년</button>
+        </div>
+        <!-- 빠른 검증 프리셋 3개 -->
+        <button id="presetBtn1" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition">
+          무주택 2인·치매 4등급
+        </button>
+        <button id="presetBtn2" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          1억 아파트·2인
+        </button>
+        <button id="presetBtn3" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          20억 부동산(공시가 13억)·2인
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 레이아웃 -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- 좌측 입력 패널 -->
+      <section class="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+
+        <!-- 1. 가구·직역연금 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h2 class="text-sm font-bold text-slate-800">1. 가구 · 직역연금 조건</h2>
+            <button id="resetBtn" type="button" class="text-xs text-blue-600 hover:text-blue-800 font-semibold">초기화</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="householdSize" class="block text-xs font-semibold text-slate-600 mb-1">가구원 수</label>
+              <select id="householdSize" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="1">1인 가구</option>
+                <option value="2" selected>2인 가구 (부부)</option>
+                <option value="3">3인 가구</option>
+                <option value="4">4인 가구</option>
+                <option value="5">5인 가구</option>
+                <option value="6">6인 가구</option>
+                <option value="7">7인 가구</option>
+                <option value="8">8인 가구</option>
+                <option value="9">9인 가구</option>
+                <option value="10">10인 이상</option>
+              </select>
+            </div>
+            <div>
+              <label for="region" class="block text-xs font-semibold text-slate-600 mb-1">거주 지역</label>
+              <select id="region" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <option value="seoul">서울</option>
+                <option value="gyeonggi">경기·인천</option>
+                <option value="metro">광역시·세종·창원</option>
+                <option value="other" selected>그 외 지역</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="space-y-2 bg-slate-50 rounded-xl p-3 border border-slate-100">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input id="isAge65Plus" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded text-blue-600">
+              <span class="text-xs font-medium text-slate-700">만 65세 이상 포함 <span class="text-slate-400">(기초연금·비과세통장)</span></span>
+            </label>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input id="hasPublicPensionExclusion" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-rose-600">
+              <span class="text-xs font-medium text-slate-700">
+                직역연금(공무원·사학·군인·별정우체국) 수급/배우자 해당
+                <span class="badge-warn ml-1">배제 경고</span>
+              </span>
+            </label>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input id="hasFoodVoucherMember" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600">
+              <span class="text-xs font-medium text-slate-700">임산부·영유아·아동·34세 이하 청년 포함 <span class="text-slate-400">(농식품 바우처 필수)</span></span>
+            </label>
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input id="hasCultureBonusAge" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600">
+              <span class="text-xs font-medium text-slate-700">문화누리 추가 대상(13~18세 / 60~64세) 1인 포함 <span class="text-slate-400">(+1만원)</span></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- 2. 부동산 · 월세/전세 · 부채 분리 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">2. 부동산 · 월세/전세 · 부채 분리</h2>
+
+          <div class="grid grid-cols-1 gap-3">
+            <div>
+              <label for="housingType" class="block text-xs font-semibold text-slate-600 mb-1">주거 형태 (전세·월세·자가 분리)</label>
+              <select id="housingType" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium">
+                <option value="rent_monthly" selected>무주택 월세 (보증금 + 월 차임)</option>
+                <option value="rent_jeonse">무주택 전세 (보증금만, 월세 0원)</option>
+                <option value="own">자가 거주</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div id="depositWrap">
+                <label for="deposit" class="block text-xs font-semibold text-slate-600 mb-1">임차보증금 (만원)</label>
+                <input id="deposit" type="number" min="0" max="200000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+              </div>
+              <div id="monthlyRentWrap">
+                <label for="monthlyRent" class="block text-xs font-semibold text-slate-600 mb-1">실제 월세 (만원)</label>
+                <input id="monthlyRent" type="number" min="0" max="1000" step="1" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+              </div>
+            </div>
+            <p class="text-[10px] text-slate-400 -mt-1">※ 전세는 월세 0원으로 고정되며, 월세 입력값이 0원이면 기준임대료 상한액을 참고치로 표시합니다.</p>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="realEstate" class="text-xs font-semibold text-slate-600">주거용 부동산 공시가격 (만원)</label>
+              <span id="realEstateDisplay" class="text-xs font-bold text-blue-600">0만원</span>
+            </div>
+            <input id="realEstate" type="number" min="0" max="300000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold mb-1.5" />
+            <input id="realEstateRange" type="range" min="0" max="250000" step="500" value="0" class="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-400 mt-0.5">
+              <span>0</span><span>1억</span><span>13억(시세약20억)</span><span>25억</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="generalRealEstate" class="text-xs font-semibold text-slate-600">비거주 일반부동산 공시가격 (만원)</label>
+              <span class="badge-ok">월 4.17%</span>
+            </div>
+            <input id="generalRealEstate" type="number" min="0" max="300000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 pt-1 border-t border-slate-100">
+            <div>
+              <label for="recognizedDebt" class="block text-[11px] font-semibold text-slate-700 mb-1">
+                인정 부채 (만원)
+                <span class="block text-[10px] font-normal text-slate-400">주담대·임대보증금·공제회·법원채무</span>
+              </label>
+              <input id="recognizedDebt" type="number" min="0" max="200000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label for="unrecognizedDebt" class="block text-[11px] font-semibold text-rose-700 mb-1">
+                미인정 채무 (만원)
+                <span class="block text-[10px] font-normal text-rose-400">마통·카드론·단순차용(자동제외)</span>
+              </label>
+              <input id="unrecognizedDebt" type="number" min="0" max="200000" step="100" value="0" class="w-full rounded-xl border border-rose-200 bg-rose-50/40 px-3 py-2 text-sm font-semibold text-rose-900" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 금융 · 이자 · 비과세 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
+          <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">3. 금융 · 이자 · 비과세통장</h2>
+
+          <div>
+            <div class="flex justify-between items-center mb-1">
+              <label for="financialAsset" class="text-xs font-semibold text-slate-600">금융재산·통장 잔액 (만원)</label>
+              <span id="financialAssetDisplay" class="text-xs font-bold text-blue-600">5,800만원</span>
+            </div>
+            <input id="financialAsset" type="number" min="0" max="300000" step="100" value="5800" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold mb-1.5" />
+            <input id="financialAssetRange" type="range" min="0" max="20000" step="100" value="5800" class="w-full h-1.5 bg-slate-200 rounded-lg cursor-pointer" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="interestRate" class="block text-xs font-semibold text-slate-600 mb-1">예상 연 이자율 (%)</label>
+              <input id="interestRate" type="number" min="0" max="20" step="0.1" value="3.0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label for="longTermSavings" class="block text-xs font-semibold text-slate-600 mb-1">
+                3년+ 장기저축 (만원)
+                <span class="text-[10px] text-slate-400">(최대1,500)</span>
+              </label>
+              <input id="longTermSavings" type="number" min="0" max="5000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="nationalPension" class="block text-xs font-semibold text-slate-600 mb-1">월 국민연금 (만원)</label>
+              <input id="nationalPension" type="number" min="0" max="1000" step="1" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+            </div>
+            <div>
+              <label for="otherIncome" class="block text-xs font-semibold text-slate-600 mb-1">월 기타소득 (만원)</label>
+              <input id="otherIncome" type="number" min="0" max="2000" step="5" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. 자동차 · 회원권 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">4. 자동차 · 회원권 <span class="badge-warn ml-1">탈락 주의</span></h2>
+
+          <label class="flex items-start gap-2 cursor-pointer bg-amber-50/70 border border-amber-200 rounded-xl p-2.5">
+            <input id="hasLuxuryCar" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-amber-600">
+            <span class="text-xs font-medium text-amber-900 leading-snug">
+              고급자동차(기준 4,000만 원 이상) 보유
+              <span class="block text-[10px] text-amber-700">일반재산 4%가 아닌 고율/월 100% 반영 위험</span>
+            </span>
+          </label>
+
+          <div>
+            <label for="membershipValue" class="block text-xs font-semibold text-slate-600 mb-1">콘도·골프 회원권 시가표준액 (만원)</label>
+            <input id="membershipValue" type="number" min="0" max="100000" step="100" value="0" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
+          </div>
+        </div>
+
+        <!-- 5. 장기요양 · 치매 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+          <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">5. 장기요양 · 치매</h2>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="careGrade" class="block text-xs font-semibold text-slate-600 mb-1">장기요양 등급</label>
+              <select id="careGrade" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium">
+                <option value="0">등급 없음</option>
+                <option value="1">1등급 (95점+)</option>
+                <option value="2">2등급 (75~95점)</option>
+                <option value="3">3등급 (60~75점)</option>
+                <option value="4" selected>4등급 (51~60점)</option>
+                <option value="5">5등급 (치매)</option>
+              </select>
+            </div>
+            <div>
+              <label for="careServiceType" class="block text-xs font-semibold text-slate-600 mb-1">급여 유형 (상호배타)</label>
+              <select id="careServiceType" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium">
+                <option value="home" selected>재가급여 (방문요양 등)</option>
+                <option value="facility">시설급여 (요양원)</option>
+                <option value="familyAllowance">가족요양비 (예외)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 cursor-pointer bg-amber-50/60 border border-amber-100 rounded-xl px-3 py-2">
+            <input id="hasDementia" type="checkbox" checked class="w-4 h-4 rounded text-amber-600">
+            <span class="text-xs font-medium text-amber-900">치매 진단 포함 <span class="text-amber-700">(조호물품·치매가족휴가제 연계)</span></span>
+          </label>
+        </div>
+
+      </section>
+
+      <!-- 우측 대시보드 -->
+      <section class="lg:col-span-8 space-y-5">
+
+        <!-- 경고/방어막 알림 영역 -->
+        <div id="alertBox" class="space-y-2"></div>
+
+        <!-- 핵심 KPI 카드 4개 -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">기초연금 판정 / 예상액</span>
+              <span id="kpiPensionBadge" class="badge-ok">-</span>
+            </div>
+            <div id="kpiPensionValue" class="text-2xl font-extrabold text-slate-900 mt-2 tracking-tight">0원</div>
+            <div id="kpiPensionSub" class="text-xs text-slate-500 mt-1.5">-</div>
+          </div>
+
+          <div class="bg-gradient-to-br from-blue-600 to-blue-700 text-white rounded-2xl p-5 shadow-md">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-blue-100">생계급여 판정 / 예상액 (조정 후)</span>
+              <span id="kpiLivelihoodBadge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">-</span>
+            </div>
+            <div id="kpiLivelihoodValue" class="text-2xl font-extrabold mt-2 tracking-tight">0원</div>
+            <div id="kpiLivelihoodSub" class="text-xs text-blue-100 mt-1.5">-</div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">비과세 통장 무감액 유지 한도</span>
+              <span id="kpiTaxFreeBadge" class="badge-ok">-</span>
+            </div>
+            <div id="kpiTaxFreeValue" class="text-2xl font-extrabold text-indigo-600 mt-2 tracking-tight">0원</div>
+            <div id="kpiTaxFreeSub" class="text-xs text-slate-500 mt-1.5">-</div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500">총 혜택 월 환산 (현금+돌봄+바우처)</span>
+              <span id="kpiYearTag" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">2026년</span>
+            </div>
+            <div id="kpiTotalMonthlyValue" class="text-2xl font-extrabold text-emerald-700 mt-2 tracking-tight">0원</div>
+            <div id="kpiTotalMonthlySub" class="text-xs text-slate-500 mt-1.5">-</div>
+          </div>
+        </div>
+
+        <!-- 감액 상세 분해표 1: 기초연금 3대 감액 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+            <h3 class="text-sm font-bold text-slate-800">기초연금 3대 감액 상세 분해표</h3>
+            <span class="badge-est">국민연금 연계 기준선(53만) 추정치</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 text-xs font-semibold">
+                <tr>
+                  <th class="px-5 py-2.5">항목</th>
+                  <th class="px-5 py-2.5 text-right">금액</th>
+                  <th class="px-5 py-2.5">비고 / 산정 근거</th>
+                </tr>
+              </thead>
+              <tbody id="pensionBreakdownBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 감액 상세 분해표 2: 기초수급자 재산 공제 순서 (주거 → 일반 → 금융) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+            <h3 class="text-sm font-bold text-slate-800">기초수급자 재산 공제 순서 (주거 → 일반 → 금융)</h3>
+            <span id="livelihoodEstBadge" class="badge-ok">2026년 2인 기준 확인값 반영</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-50 text-slate-600 text-xs font-semibold">
+                <tr>
+                  <th class="px-5 py-2.5">순서 / 항목</th>
+                  <th class="px-5 py-2.5 text-right">적용 금액 / 잔여한도</th>
+                  <th class="px-5 py-2.5 text-right">월 환산 소득</th>
+                </tr>
+              </thead>
+              <tbody id="livelihoodBreakdownBody" class="divide-y divide-slate-100 text-slate-700"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 바우처 & 비과세 이자 영향 요약 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 class="text-sm font-bold text-slate-800">바우처 요약</h3>
+              <span id="voucherYearBadge" class="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">2026년</span>
+            </div>
+            <div id="voucherSummaryList" class="space-y-2 text-xs text-slate-700"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h3 class="text-sm font-bold text-slate-800">비과세종합저축 & 이자소득 경고</h3>
+              <span class="badge-est">가입기한 2028-12-31</span>
+            </div>
+            <div id="taxFreeWarningBody" class="space-y-2 text-xs text-slate-700 leading-relaxed"></div>
+          </div>
+        </div>
+
+        <!-- 체크리스트 & 방어막 안내 -->
+        <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-5 space-y-2">
+          <h3 class="text-sm font-bold text-amber-900">필수 확인 체크리스트 & 방어막 안내</h3>
+          <ul class="list-disc pl-5 text-xs text-amber-950/90 space-y-1.5 leading-relaxed">
+            <li><strong>월세·전세 분리 기록:</strong> 보증금(자산)과 월 차임(지출·주거급여 대상)을 섞지 않고 <code>tenureType</code>(MONTHLY_RENT / JEONSE / OWN)으로 분리합니다.</li>
+            <li><strong>수급 희망 이력 관리(5년):</strong> 기초연금 탈락 시 주민센터에서 신청해 두면 향후 5년간 기준선 상향·자산 변동 시 우선 안내받을 수 있습니다.</li>
+            <li><strong>증여·은닉 추적 리스크:</strong> 수급 자격을 맞추기 위해 인위적으로 증여·현금화하면 기타(증여)재산으로 남아 조사·환수 대상이 될 수 있습니다.</li>
+            <li><strong>미확인 값 주의:</strong> 2026년 농식품 바우처 6~10인 단가, 생계급여 3인 이상 기준액, 기초연금 국민연금 연계 기준선은 확인되지 않았거나 추정치이므로 반드시 복지로 공식 기준으로 재확인하세요.</li>
+          </ul>
+        </div>
+
+        <!-- 실시간 JSON 미리보기 -->
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
+          <div class="px-5 py-3 flex items-center justify-between border-b border-slate-800">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+              <h3 class="text-xs sm:text-sm font-bold text-slate-100">실시간 JSON 출력 (meta · disclaimer · inputSnapshot · housing · output)</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="toggleJsonBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">접기/펼치기</button>
+              <button id="copyJsonBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition">JSON 복사</button>
+            </div>
+          </div>
+          <div id="jsonPanel" class="p-4">
+            <pre id="jsonOutput" class="text-[11px] sm:text-xs text-emerald-300 font-mono overflow-x-auto max-h-96 leading-relaxed"></pre>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    JSON 데이터가 클립보드에 복사되었습니다.
+  </div>
+
+  <script>
+    /**
+     * =========================================================
+     * 1. CONFIG JSON 객체 (메타데이터 + 확인된 기준값만 분리)
+     * 할루시에이션 제로: 미확인/추정 값은 주석과 meta/UI에 명시
+     * =========================================================
+     */
+    const CONFIG = {
+      meta: {
+        configVersion: '2026-2027-v2.1',
+        effectiveDate: '2026-12-29',
+        sourceNote: '대화 내 확인된 2026~2027년 고시/설명 기준 기반. 미확인 항목(2026 농식품 바우처 6~10인, 3인+ 생계급여 기준액, 국민연금 연계 53만원 등)은 추정치/null 표기.',
+        disclaimer: '본 결과는 참고용 모의계산이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시 및 조사 결과에 따릅니다.'
+      },
+      basicPension: {
+        2026: {
+          singleLimit: 2470000,
+          coupleLimit: 3952000,
+          singleMaxMonthly: 349700,
+          coupleReductionRate: 0.20,
+          coupleMaxMonthly: 559520,
+          npLinkageThresholdEst: 530000, // 추정치 (설명용)
+          basicPropertyDeduction: {
+            seoul: 135000000,    // 영상 언급 추정치
+            gyeonggi: 135000000, // 추정치
+            metro: 135000000,    // 추정치
+            other: 85000000      // 추정치
+          },
+          financialDeduction: 20000000,
+          annualConversionRate: 0.04
+        }
+      },
+      livelihood: {
+        standardMonthly: {
+          1: { value: 820000, isEstimated: true },
+          2: { value: 1343773, isEstimated: false },
+          3: { value: null, isEstimated: true },
+          4: { value: null, isEstimated: true },
+          5: { value: null, isEstimated: true },
+          6: { value: null, isEstimated: true },
+          7: { value: null, isEstimated: true },
+          8: { value: null, isEstimated: true },
+          9: { value: null, isEstimated: true },
+          10: { value: null, isEstimated: true }
+        },
+        basicPropertyDeduction: {
+          seoul: 99000000,
+          gyeonggi: 80000000,
+          metro: 77000000,
+          other: 53000000
+        },
+        livingReserveDeduction: 5000000,
+        longTermSavingsYearlyDed: 5000000,
+        longTermSavingsMaxDed: 15000000,
+        rates: {
+          housingMonthly: 0.0104,
+          generalMonthly: 0.0417,
+          financialMonthly: 0.0626,
+          depositReflectRate: 0.95
+        }
+      },
+      housingBenefitCapMonthly: {
+        seoul: 414000,
+        gyeonggi: 335000,
+        metro: 275000,
+        other: 238000
+      },
+      longTermCare: {
+        monthlyLimit: { 0: 0, 1: 2512900, 2: 2331200, 3: 1528200, 4: 1409700, 5: 1208900 },
+        welfareEquipYearly: 1600000,
+        familyAllowanceMonthly: 240450
+      },
+      cultureVoucher: {
+        perPersonYearly: 150000,
+        bonusAgeYearly: 160000
+      },
+      foodVoucherMonthly: {
+        2026: { 1: 40000, 2: 65000, 3: 83000, 4: 100000, 5: 116000, 6: null, 7: null, 8: null, 9: null, 10: null },
+        2027: { 1: 50000, 2: 81000, 3: 103000, 4: 125000, 5: 145000, 6: 163000, 7: 181000, 8: 198000, 9: 216000, 10: 233000 }
+      },
+      energyVoucherYearly: {
+        1: 295200,
+        2: 407500,
+        3: 532700,
+        4: 701300
+      },
+      taxFreeAccount: {
+        limitPerPerson: 50000000,
+        deadline: '2028-12-31',
+        taxRateExempted: 0.154
+      },
+      luxuryCarThresholdWon: 40000000
+    };
+
+    const safeNum = (v, min = 0, max = 999999999) => {
+      const n = Number(v);
+      if (!Number.isFinite(n) || Number.isNaN(n)) return min;
+      return Math.min(max, Math.max(min, n));
+    };
+    const fmtKRW = (n) => n === null || n === undefined ? '미확인(추정)' : `${Math.round(n).toLocaleString('ko-KR')}원`;
+    const fmtMan = (n) => n === null || n === undefined ? '미확인' : `${Math.round(n / 10000).toLocaleString('ko-KR')}만원`;
+
+    let currentYear = '2026';
+    let latestResult = null;
+
+    /**
+     * =========================================================
+     * 2. 핵심 계산 엔진
+     * =========================================================
+     */
+    function calculate(input) {
+      const warnings = [];
+      const bp = CONFIG.basicPension[2026];
+      if (input.year === '2027') {
+        warnings.push('2027년 기준은 농식품 바우처 인상·이월(20%)·수산물 포함이 반영되었으며, 기초연금·생계급여·장기요양 단가는 미확인으로 2026년 값을 참조했습니다.');
+      }
+
+      const isMonthlyRent = input.housingType === 'rent_monthly';
+      const isJeonse = input.housingType === 'rent_jeonse';
+      const isRent = isMonthlyRent || isJeonse;
+      const tenureType = isMonthlyRent ? 'MONTHLY_RENT' : (isJeonse ? 'JEONSE' : 'OWN');
+
+      const depositWon = isRent ? input.depositMan * 10000 : 0;
+      const monthlyRentWon = isMonthlyRent ? input.monthlyRentMan * 10000 : 0;
+      const housingEstateWon = input.realEstateMan * 10000;
+      const generalEstateWon = input.generalRealEstateMan * 10000;
+      const membershipWon = input.membershipMan * 10000;
+      const recognizedDebtWon = input.recognizedDebtMan * 10000;
+      const unrecognizedDebtWon = input.unrecognizedDebtMan * 10000;
+      const financialWon = input.financialAssetMan * 10000;
+      const longTermSavingsDedWon = Math.min(input.longTermSavingsMan * 10000, CONFIG.livelihood.longTermSavingsMaxDed);
+      const npMonthlyWon = input.nationalPensionMan * 10000;
+      const otherIncomeWon = input.otherIncomeMan * 10000;
+
+      const annualInterestWon = financialWon * (input.interestRate / 100);
+      const monthlyInterestIncomeWon = annualInterestWon / 12;
+
+      if (unrecognizedDebtWon > 0) {
+        warnings.push(`미인정 채무(${fmtMan(unrecognizedDebtWon)})는 마이너스통장·단기 카드론·단순 차용증으로 간주되어 부채 차감에서 자동 제외되었습니다.`);
+      }
+      if (input.hasLuxuryCar) {
+        warnings.push('고급자동차(4,000만원 이상 기준) 보유 체크됨: 일반재산 4% 환산이 아닌 불리한 고율/월 100% 환산으로 탈락 가능성이 매우 높습니다.');
+      }
+      if (membershipWon > 0) {
+        warnings.push(`콘도·골프 회원권(${fmtMan(membershipWon)})은 일반재산과 별도로 시가표준액이 크게 반영되어 탈락 위험이 있습니다.`);
+      }
+      if (input.hasPublicPensionExclusion) {
+        warnings.push('직역연금(공무원·사학·군인·별정우체국) 수급권자 또는 배우자에 해당하여 기초연금 대상에서 배제됩니다.');
+      }
+      if (input.careServiceType === 'familyAllowance' && input.careGrade > 0) {
+        warnings.push('가족요양비(월 240,450원)는 재가급여(방문요양 등)와 중복 불가하며, 섬·벽지·천재지변·정신장애 등 예외 사유일 때만 지급됩니다.');
+      }
+
+      // A. 기초연금 (만 65세 이상) & 3대 감액 분해
+      const isCouple = input.householdSize >= 2;
+      const bpLimit = isCouple ? bp.coupleLimit : bp.singleLimit;
+      const bpPropDed = bp.basicPropertyDeduction[input.region];
+
+      const bpRealEstateTotal = housingEstateWon + generalEstateWon + depositWon;
+      const bpRealEstateBase = Math.max(0, bpRealEstateTotal - bpPropDed - recognizedDebtWon);
+      const bpRealEstateMonthly = (bpRealEstateBase * bp.annualConversionRate) / 12;
+
+      const bpFinBase = Math.max(0, financialWon - bp.financialDeduction);
+      const bpFinMonthly = (bpFinBase * bp.annualConversionRate) / 12;
+
+      const bpCarMembershipPenalty = (input.hasLuxuryCar ? CONFIG.luxuryCarThresholdWon : 0) + membershipWon;
+      const bpTotalIncomeRecog = npMonthlyWon + otherIncomeWon + monthlyInterestIncomeWon + bpRealEstateMonthly + bpFinMonthly + bpCarMembershipPenalty;
+
+      const bpEligible = input.isAge65Plus && !input.hasPublicPensionExclusion && bpTotalIncomeRecog <= bpLimit;
+
+      const bpNominalBase = isCouple ? bp.singleMaxMonthly * 2 : bp.singleMaxMonthly;
+      let npLinkageReduction = 0;
+      let coupleReduction = 0;
+      let reversalReduction = 0;
+      let bpFinalMonthly = 0;
+
+      if (bpEligible) {
+        if (npMonthlyWon >= bp.npLinkageThresholdEst) {
+          npLinkageReduction = Math.min(bpNominalBase * 0.5, (npMonthlyWon - bp.npLinkageThresholdEst) * 0.5);
+        }
+        const afterNp = Math.max(0, bpNominalBase - npLinkageReduction);
+        if (isCouple) {
+          coupleReduction = afterNp * bp.coupleReductionRate;
+        }
+        const afterCouple = Math.max(0, afterNp - coupleReduction);
+        const room = Math.max(0, bpLimit - bpTotalIncomeRecog);
+        if (afterCouple > room) {
+          reversalReduction = afterCouple - room;
+        }
+        bpFinalMonthly = Math.max(0, afterCouple - reversalReduction);
+      }
+
+      // B. 기초생활수급자(생계급여) 재산 공제 순서: 주거 → 일반 → 금융
+      const lhStdInfo = CONFIG.livelihood.standardMonthly[input.householdSize] || { value: null, isEstimated: true };
+      const lhLimit = lhStdInfo.value;
+      const lhBasePropDed = CONFIG.livelihood.basicPropertyDeduction[input.region];
+      const lhReserveDed = CONFIG.livelihood.livingReserveDeduction;
+
+      let remPropDed = lhBasePropDed;
+      let remDebt = recognizedDebtWon;
+
+      const depositReflected = depositWon * CONFIG.livelihood.rates.depositReflectRate;
+      const grossHousing = housingEstateWon + depositReflected;
+      const usedDebtHousing = Math.min(grossHousing, remDebt);
+      remDebt -= usedDebtHousing;
+      const housingAfterDebt = grossHousing - usedDebtHousing;
+      const usedPropHousing = Math.min(housingAfterDebt, remPropDed);
+      remPropDed -= usedPropHousing;
+      const excessHousing = Math.max(0, housingAfterDebt - usedPropHousing);
+      const convHousingMonthly = excessHousing * CONFIG.livelihood.rates.housingMonthly;
+
+      const grossGeneral = generalEstateWon + membershipWon + (input.hasLuxuryCar ? CONFIG.luxuryCarThresholdWon : 0);
+      const usedDebtGeneral = Math.min(grossGeneral, remDebt);
+      remDebt -= usedDebtGeneral;
+      const generalAfterDebt = grossGeneral - usedDebtGeneral;
+      const usedPropGeneral = Math.min(generalAfterDebt, remPropDed);
+      remPropDed -= usedPropGeneral;
+      const excessGeneral = Math.max(0, generalAfterDebt - usedPropGeneral);
+      const convGeneralMonthly = excessGeneral * (input.hasLuxuryCar ? 1.0 : CONFIG.livelihood.rates.generalMonthly);
+
+      const afterReserveFin = Math.max(0, financialWon - lhReserveDed);
+      const afterLongTermFin = Math.max(0, afterReserveFin - longTermSavingsDedWon);
+      const usedPropFin = Math.min(afterLongTermFin, remPropDed);
+      remPropDed -= usedPropFin;
+      const finAfterProp = afterLongTermFin - usedPropFin;
+      const usedDebtFin = Math.min(finAfterProp, remDebt);
+      remDebt -= usedDebtFin;
+      const excessFinancial = Math.max(0, finAfterProp - usedDebtFin);
+      const convFinancialMonthly = excessFinancial * CONFIG.livelihood.rates.financialMonthly;
+
+      const lhTotalIncomeRecog = npMonthlyWon + otherIncomeWon + monthlyInterestIncomeWon + convHousingMonthly + convGeneralMonthly + convFinancialMonthly;
+
+      let lhEligible = false;
+      let lhStatus = '미확인(기준액 없음)';
+      let lhRawCash = 0;
+      let lhFinalCash = 0;
+
+      if (lhLimit !== null) {
+        lhEligible = lhTotalIncomeRecog < lhLimit;
+        if (lhEligible) {
+          lhRawCash = Math.max(0, lhLimit - lhTotalIncomeRecog);
+          lhFinalCash = bpEligible ? Math.max(0, lhRawCash - bpFinalMonthly) : lhRawCash;
+          lhStatus = (lhRawCash >= lhLimit - 1000) ? '유지(전액)' : '유지(감액)';
+        } else {
+          lhStatus = '탈락';
+        }
+      }
+
+      // C. 비과세종합저축 유지 가능 한도
+      const eligibleTaxFreePersons = (input.isAge65Plus || lhEligible) ? Math.min(input.householdSize, 2) : 0;
+      const taxFreeStatutoryCap = eligibleTaxFreePersons * CONFIG.taxFreeAccount.limitPerPerson;
+      const finNoPenaltyMax = lhReserveDed + longTermSavingsDedWon + Math.max(0, lhBasePropDed - usedPropHousing - usedPropGeneral);
+      const taxFreeEligible = lhEligible || bpEligible;
+      const taxFreeOptimalMax = taxFreeEligible ? Math.min(taxFreeStatutoryCap, finNoPenaltyMax) : 0;
+
+      // D. 장기요양 & 바우처 & 주거급여 (월세/전세 분리)
+      let careMonthly = 0;
+      let equipYearly = 0;
+      let careLabel = '없음';
+      if (input.careGrade > 0) {
+        if (input.careServiceType === 'home') {
+          careMonthly = CONFIG.longTermCare.monthlyLimit[input.careGrade] || 0;
+          equipYearly = CONFIG.longTermCare.welfareEquipYearly;
+          careLabel = `${input.careGrade}등급 재가급여`;
+        } else if (input.careServiceType === 'facility') {
+          careMonthly = CONFIG.longTermCare.monthlyLimit[input.careGrade] || 0;
+          careLabel = `${input.careGrade}등급 시설급여 (식대 등 비급여 별도)`;
+        } else if (input.careServiceType === 'familyAllowance') {
+          careMonthly = CONFIG.longTermCare.familyAllowanceMonthly;
+          careLabel = '가족요양비 (예외 사유 한정)';
+        }
+      }
+      const equipMonthly = Math.round(equipYearly / 12);
+
+      const cultureYearly = lhEligible
+        ? (input.householdSize * CONFIG.cultureVoucher.perPersonYearly) + (input.hasCultureBonusAge ? 10000 : 0)
+        : 0;
+
+      const foodMonthlyTable = CONFIG.foodVoucherMonthly[input.year];
+      const foodMonthlyVal = (lhEligible && input.hasFoodVoucherMember) ? foodMonthlyTable[Math.min(input.householdSize, 10)] : 0;
+      const foodYearlyVal = foodMonthlyVal !== null ? foodMonthlyVal * 12 : null;
+
+      const energyYearly = lhEligible ? CONFIG.energyVoucherYearly[Math.min(input.householdSize, 4)] : 0;
+      const totalVoucherYearly = cultureYearly + (foodYearlyVal || 0) + energyYearly;
+
+      // 주거급여: 월세만 실제 차임(또는 미입력 시 상한액 참고), 전세는 0원(보증금 환산·지자체 별도)
+      const housingBenefitCap = CONFIG.housingBenefitCapMonthly[input.region];
+      const housingBenefitMonthly = (lhEligible && isMonthlyRent)
+        ? (monthlyRentWon > 0 ? Math.min(monthlyRentWon, housingBenefitCap) : housingBenefitCap)
+        : 0;
+
+      const totalCashMonthly = lhFinalCash + bpFinalMonthly;
+      const effectiveCareMonthly = lhEligible ? (careMonthly + equipMonthly) : Math.round((careMonthly + equipMonthly) * 0.85);
+      const totalEffectiveMonthly = totalCashMonthly + housingBenefitMonthly + effectiveCareMonthly + Math.round(totalVoucherYearly / 12);
+
+      return {
+        meta: CONFIG.meta,
+        disclaimer: CONFIG.meta.disclaimer,
+        inputSnapshot: { ...input, computedAt: new Date().toISOString() },
+        housing: {
+          tenureType,
+          deposit: depositWon,
+          monthlyRent: monthlyRentWon,
+          debtSecuredByHousing: recognizedDebtWon,
+          housingBenefitCapMonthly: housingBenefitCap,
+          housingBenefitAppliedMonthly: housingBenefitMonthly
+        },
+        warnings,
+        output: {
+          basicPension: {
+            eligible: bpEligible,
+            limit: bpLimit,
+            totalIncomeRecog: Math.round(bpTotalIncomeRecog),
+            nominalBase: Math.round(bpNominalBase),
+            reductions: {
+              nationalPensionLinkage: Math.round(npLinkageReduction),
+              coupleReduction: Math.round(coupleReduction),
+              reversalPrevention: Math.round(reversalReduction)
+            },
+            finalMonthly: Math.round(bpFinalMonthly)
+          },
+          livelihood: {
+            status: lhStatus,
+            eligible: lhEligible,
+            standardLimit: lhLimit,
+            standardIsEstimated: lhStdInfo.isEstimated,
+            deductionFlow: {
+              basePropertyDeduction: lhBasePropDed,
+              livingReserveDeduction: lhReserveDed,
+              longTermSavingsDeduction: longTermSavingsDedWon,
+              housingExcess: Math.round(excessHousing),
+              housingConvMonthly: Math.round(convHousingMonthly),
+              generalExcess: Math.round(excessGeneral),
+              generalConvMonthly: Math.round(convGeneralMonthly),
+              financialExcess: Math.round(excessFinancial),
+              financialConvMonthly: Math.round(convFinancialMonthly)
+            },
+            totalIncomeRecog: Math.round(lhTotalIncomeRecog),
+            rawCashBeforeBpOffset: Math.round(lhRawCash),
+            finalMonthlyCash: Math.round(lhFinalCash)
+          },
+          taxFreeAccount: {
+            eligible: taxFreeEligible,
+            statutoryCap: taxFreeStatutoryCap,
+            financialNoPenaltyMax: finNoPenaltyMax,
+            recommendedMaxHold: taxFreeOptimalMax,
+            estimatedMonthlyInterestIncome: Math.round(monthlyInterestIncomeWon),
+            estimatedAnnualTaxSaved: Math.round(annualInterestWon * CONFIG.taxFreeAccount.taxRateExempted),
+            deadline: CONFIG.taxFreeAccount.deadline
+          },
+          care: {
+            grade: input.careGrade,
+            serviceType: input.careServiceType,
+            label: careLabel,
+            monthlyLimit: careMonthly,
+            welfareEquipYearly: equipYearly,
+            copayNote: lhEligible ? '본인부담 0원 (전액 면제)' : '일반 본인부담 발생(재가 15% 기준)'
+          },
+          vouchers: {
+            year: input.year,
+            cultureYearly,
+            foodEligible: lhEligible && input.hasFoodVoucherMember,
+            foodMonthly: foodMonthlyVal,
+            foodYearly: foodYearlyVal,
+            foodNote: input.year === '2027' ? '월 지원금 20%까지 이월, 국산 수산물 포함' : '잔액 10% 이상 시 전액 소멸(6~10인 미확인)',
+            energyYearly,
+            totalYearly: totalVoucherYearly
+          },
+          housingBenefitMonthly,
+          totalCashMonthly: Math.round(totalCashMonthly),
+          totalEffectiveMonthly: Math.round(totalEffectiveMonthly)
+        }
+      };
+    }
+
+    /**
+     * =========================================================
+     * 3. DOM 바인딩 & UI 렌더링
+     * =========================================================
+     */
+    const $ = (id) => document.getElementById(id);
+
+    function getInputState() {
+      return {
+        year: currentYear,
+        householdSize: safeNum($('householdSize').value, 1, 10),
+        region: $('region').value,
+        isAge65Plus: $('isAge65Plus').checked,
+        hasPublicPensionExclusion: $('hasPublicPensionExclusion').checked,
+        hasFoodVoucherMember: $('hasFoodVoucherMember').checked,
+        hasCultureBonusAge: $('hasCultureBonusAge').checked,
+        housingType: $('housingType').value,
+        depositMan: safeNum($('deposit').value, 0, 200000),
+        monthlyRentMan: safeNum($('monthlyRent').value, 0, 1000),
+        realEstateMan: safeNum($('realEstate').value, 0, 300000),
+        generalRealEstateMan: safeNum($('generalRealEstate').value, 0, 300000),
+        recognizedDebtMan: safeNum($('recognizedDebt').value, 0, 200000),
+        unrecognizedDebtMan: safeNum($('unrecognizedDebt').value, 0, 200000),
+        financialAssetMan: safeNum($('financialAsset').value, 0, 300000),
+        interestRate: safeNum($('interestRate').value, 0, 20),
+        longTermSavingsMan: safeNum($('longTermSavings').value, 0, 5000),
+        nationalPensionMan: safeNum($('nationalPension').value, 0, 1000),
+        otherIncomeMan: safeNum($('otherIncome').value, 0, 2000),
+        hasLuxuryCar: $('hasLuxuryCar').checked,
+        membershipMan: safeNum($('membershipValue').value, 0, 100000),
+        careGrade: safeNum($('careGrade').value, 0, 5),
+        careServiceType: $('careServiceType').value,
+        hasDementia: $('hasDementia').checked
+      };
+    }
+
+    function updateUI() {
+      const input = getInputState();
+      const isRent = input.housingType === 'rent_monthly' || input.housingType === 'rent_jeonse';
+      const isMonthly = input.housingType === 'rent_monthly';
+      $('depositWrap').style.display = isRent ? 'block' : 'none';
+      $('monthlyRentWrap').style.display = isMonthly ? 'block' : 'none';
+      $('realEstateDisplay').textContent = `${input.realEstateMan.toLocaleString()}만원`;
+      $('financialAssetDisplay').textContent = `${input.financialAssetMan.toLocaleString()}만원`;
+      $('kpiYearTag').textContent = `${input.year}년`;
+      $('voucherYearBadge').textContent = `${input.year}년`;
+
+      const res = calculate(input);
+      latestResult = res;
+      const o = res.output;
+
+      if (res.warnings.length > 0) {
+        $('alertBox').innerHTML = res.warnings.map(w => `
+          <div class="bg-rose-50 border border-rose-200 text-rose-800 rounded-xl px-4 py-2.5 text-xs font-medium leading-relaxed">
+            ⚠️ ${w}
+          </div>
+        `).join('');
+      } else {
+        $('alertBox').innerHTML = '';
+      }
+
+      const bpBadge = $('kpiPensionBadge');
+      if (o.basicPension.eligible) {
+        bpBadge.className = 'badge-ok';
+        bpBadge.textContent = '수급 가능';
+      } else {
+        bpBadge.className = 'badge-warn';
+        bpBadge.textContent = input.hasPublicPensionExclusion ? '직역연금 배제' : (input.isAge65Plus ? '탈락' : '65세 미만');
+      }
+      $('kpiPensionValue').textContent = fmtKRW(o.basicPension.finalMonthly);
+      $('kpiPensionSub').textContent = `소득인정액 ${fmtKRW(o.basicPension.totalIncomeRecog)} / 기준 ${fmtKRW(o.basicPension.limit)}`;
+
+      $('kpiLivelihoodBadge').textContent = o.livelihood.status;
+      $('kpiLivelihoodValue').textContent = o.livelihood.standardLimit === null ? '직접 확인 필요' : fmtKRW(o.livelihood.finalMonthlyCash);
+      $('kpiLivelihoodSub').textContent = `현금 총합(기초연금 포함): ${fmtKRW(o.totalCashMonthly)}`;
+
+      const tfBadge = $('kpiTaxFreeBadge');
+      tfBadge.className = o.taxFreeAccount.eligible ? 'badge-ok' : 'badge-warn';
+      tfBadge.textContent = o.taxFreeAccount.eligible ? '신규 가능' : '가입 불가';
+      $('kpiTaxFreeValue').textContent = o.taxFreeAccount.eligible ? fmtMan(o.taxFreeAccount.recommendedMaxHold) : '가입 불가';
+      $('kpiTaxFreeSub').textContent = `법정 ${fmtMan(o.taxFreeAccount.statutoryCap)} / 무감액 ${fmtMan(o.taxFreeAccount.financialNoPenaltyMax)}`;
+
+      $('kpiTotalMonthlyValue').textContent = fmtKRW(o.totalEffectiveMonthly);
+      $('kpiTotalMonthlySub').textContent = `현금 ${fmtMan(o.totalCashMonthly)} + 주거 ${fmtMan(o.housingBenefitMonthly)} + 돌봄·바우처 포함`;
+
+      $('pensionBreakdownBody').innerHTML = `
+        <tr>
+          <td class="px-5 py-2.5 font-medium">명목 기준액 (${input.householdSize >= 2 ? '부부 2인' : '단독 1인'})</td>
+          <td class="px-5 py-2.5 text-right font-semibold">${fmtKRW(o.basicPension.nominalBase)}</td>
+          <td class="px-5 py-2.5 text-xs text-slate-500">1인 월 349,700원 기준</td>
+        </tr>
+        <tr>
+          <td class="px-5 py-2.5 text-slate-600">① 국민연금 연계 감액 <span class="badge-est ml-1">추정</span></td>
+          <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.nationalPensionLinkage)}</td>
+          <td class="px-5 py-2.5 text-xs text-slate-500">기준선 약 53만원 초과 시 근사 감액</td>
+        </tr>
+        <tr>
+          <td class="px-5 py-2.5 text-slate-600">② 부부감액 (20%)</td>
+          <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.coupleReduction)}</td>
+          <td class="px-5 py-2.5 text-xs text-slate-500">부부 동시 수급 시 20% 감액(합산 559,520원 상한)</td>
+        </tr>
+        <tr>
+          <td class="px-5 py-2.5 text-slate-600">③ 소득역전방지 감액</td>
+          <td class="px-5 py-2.5 text-right text-rose-600">-${fmtKRW(o.basicPension.reductions.reversalPrevention)}</td>
+          <td class="px-5 py-2.5 text-xs text-slate-500">기준액 턱걸이 초과분 방지</td>
+        </tr>
+        <tr class="bg-slate-50 font-bold text-slate-900">
+          <td class="px-5 py-2.5">최종 예상 월 기초연금</td>
+          <td class="px-5 py-2.5 text-right text-blue-700">${fmtKRW(o.basicPension.finalMonthly)}</td>
+          <td class="px-5 py-2.5 text-xs text-slate-500">${o.basicPension.eligible ? '지급 가능' : '미지급'}</td>
+        </tr>
+      `;
+
+      const lhBadge = $('livelihoodEstBadge');
+      lhBadge.className = o.livelihood.standardIsEstimated ? 'badge-est' : 'badge-ok';
+      lhBadge.textContent = o.livelihood.standardIsEstimated ? '기준액 추정/미확인 포함' : '2인 생계급여 확인값(1,343,773원)';
+
+      $('livelihoodBreakdownBody').innerHTML = `
+        <tr>
+          <td class="px-5 py-2.5 font-medium">1단계: 주거용재산 초과분 (보증금 95% 포함)</td>
+          <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.housingExcess)}</td>
+          <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.housingConvMonthly)} <span class="text-[10px] text-slate-400">(1.04%)</span></td>
+        </tr>
+        <tr>
+          <td class="px-5 py-2.5 font-medium">2단계: 일반재산 초과분 (회원권·고급차 포함)</td>
+          <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.generalExcess)}</td>
+          <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.generalConvMonthly)} <span class="text-[10px] text-slate-400">(4.17%)</span></td>
+        </tr>
+        <tr>
+          <td class="px-5 py-2.5 font-medium">3단계: 금융재산 초과분 (생활준비금 500만+장기저축+잔여기본재산)</td>
+          <td class="px-5 py-2.5 text-right">${fmtMan(o.livelihood.deductionFlow.financialExcess)}</td>
+          <td class="px-5 py-2.5 text-right">${fmtKRW(o.livelihood.deductionFlow.financialConvMonthly)} <span class="text-[10px] text-slate-400">(6.26%)</span></td>
+        </tr>
+        <tr>
+          <td class="px-5 py-2.5 text-slate-600">+ 월 이자소득(예금 ${input.interestRate}%) + 국민연금·기타소득</td>
+          <td class="px-5 py-2.5 text-right">-</td>
+          <td class="px-5 py-2.5 text-right">${fmtKRW(o.taxFreeAccount.estimatedMonthlyInterestIncome + input.nationalPensionMan * 10000 + input.otherIncomeMan * 10000)}</td>
+        </tr>
+        <tr class="bg-slate-50 font-bold text-slate-900">
+          <td class="px-5 py-2.5">최종 월 소득인정액 (기준: ${fmtKRW(o.livelihood.standardLimit)})</td>
+          <td class="px-5 py-2.5 text-right">${o.livelihood.status}</td>
+          <td class="px-5 py-2.5 text-right ${o.livelihood.eligible ? 'text-emerald-700' : 'text-rose-600'}">${fmtKRW(o.livelihood.totalIncomeRecog)}</td>
+        </tr>
+      `;
+
+      $('voucherSummaryList').innerHTML = `
+        <div class="flex justify-between"><span>문화누리카드 (연간)</span><span class="font-bold">${fmtKRW(o.vouchers.cultureYearly)}</span></div>
+        <div class="flex justify-between">
+          <span>농식품 바우처 (${input.year}년 월/연)</span>
+          <span class="font-bold">${o.vouchers.foodEligible ? (o.vouchers.foodMonthly === null ? '<span class="badge-est">미확인(6~10인)</span>' : `${fmtKRW(o.vouchers.foodMonthly)} / 연 ${fmtKRW(o.vouchers.foodYearly)}`) : '대상 제외'}</span>
+        </div>
+        <div class="text-[11px] text-slate-500 pl-2">└ ${o.vouchers.foodNote}</div>
+        <div class="flex justify-between"><span>에너지바우처 (연간)</span><span class="font-bold">${fmtKRW(o.vouchers.energyYearly)}</span></div>
+        <div class="flex justify-between pt-2 border-t border-slate-100 font-bold text-slate-900">
+          <span>확인된 바우처 연 합계</span><span>${fmtKRW(o.vouchers.totalYearly)}</span>
+        </div>
+      `;
+
+      $('taxFreeWarningBody').innerHTML = `
+        <p><strong>1) 이자소득세 면제:</strong> 연 <strong>${fmtKRW(o.taxFreeAccount.estimatedAnnualTaxSaved)}</strong> 절세 효과(15.4% 비과세).</p>
+        <p class="text-rose-700"><strong>2) 원금·이자 조사 반영 경고:</strong> 비과세 통장이더라도 <strong>원금은 금융재산</strong>으로, 발생 이자(월 약 <strong>${fmtKRW(o.taxFreeAccount.estimatedMonthlyInterestIncome)}</strong>)는 <strong>재산소득</strong>으로 잡혀 생계급여가 그만큼 차감됩니다.</p>
+        <p><strong>3) 장기요양:</strong> ${o.care.label} · ${o.care.copayNote}</p>
+      `;
+
+      $('jsonOutput').textContent = JSON.stringify(res, null, 2);
+    }
+
+    function setYear(y) {
+      currentYear = y;
+      const is2026 = y === '2026';
+      $('yearBtn2026').className = is2026
+        ? 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition'
+        : 'px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      $('yearBtn2027').className = !is2026
+        ? 'px-3 py-1.5 text-xs font-bold rounded-lg bg-white text-blue-700 shadow-sm transition'
+        : 'px-3 py-1.5 text-xs font-bold rounded-lg text-slate-600 hover:text-slate-900 transition';
+      updateUI();
+    }
+
+    $('yearBtn2026').addEventListener('click', () => setYear('2026'));
+    $('yearBtn2027').addEventListener('click', () => setYear('2027'));
+
+    function applyPreset(p) {
+      if (p.year) setYear(p.year);
+      $('householdSize').value = String(p.householdSize ?? 2);
+      $('region').value = p.region ?? 'other';
+      $('isAge65Plus').checked = p.isAge65Plus ?? true;
+      $('hasPublicPensionExclusion').checked = p.hasPublicPensionExclusion ?? false;
+      $('hasFoodVoucherMember').checked = p.hasFoodVoucherMember ?? false;
+      $('hasCultureBonusAge').checked = p.hasCultureBonusAge ?? false;
+      $('housingType').value = p.housingType ?? 'rent_monthly';
+      $('deposit').value = p.deposit ?? 0;
+      $('monthlyRent').value = p.monthlyRent ?? 0;
+      $('realEstate').value = p.realEstate ?? 0;
+      $('realEstateRange').value = Math.min(250000, p.realEstate ?? 0);
+      $('generalRealEstate').value = p.generalRealEstate ?? 0;
+      $('recognizedDebt').value = p.recognizedDebt ?? 0;
+      $('unrecognizedDebt').value = p.unrecognizedDebt ?? 0;
+      $('financialAsset').value = p.financialAsset ?? 5800;
+      $('financialAssetRange').value = Math.min(20000, p.financialAsset ?? 5800);
+      $('interestRate').value = p.interestRate ?? 3.0;
+      $('longTermSavings').value = p.longTermSavings ?? 0;
+      $('nationalPension').value = p.nationalPension ?? 0;
+      $('otherIncome').value = p.otherIncome ?? 0;
+      $('hasLuxuryCar').checked = p.hasLuxuryCar ?? false;
+      $('membershipValue').value = p.membership ?? 0;
+      $('careGrade').value = String(p.careGrade ?? 4);
+      $('careServiceType').value = p.careServiceType ?? 'home';
+      $('hasDementia').checked = p.hasDementia ?? true;
+      updateUI();
+    }
+
+    $('resetBtn').addEventListener('click', () => applyPreset({}));
+    $('presetBtn1').addEventListener('click', () => applyPreset({
+      year: '2026', householdSize: 2, region: 'other', housingType: 'rent_monthly',
+      deposit: 0, monthlyRent: 0, realEstate: 0, financialAsset: 5800, careGrade: 4, careServiceType: 'home', hasDementia: true
+    }));
+    $('presetBtn2').addEventListener('click', () => applyPreset({
+      year: '2026', householdSize: 2, region: 'other', housingType: 'own',
+      realEstate: 10000, financialAsset: 500, careGrade: 4, careServiceType: 'home', hasDementia: true
+    }));
+    $('presetBtn3').addEventListener('click', () => applyPreset({
+      year: '2026', householdSize: 2, region: 'seoul', housingType: 'own',
+      realEstate: 130000, financialAsset: 0, careGrade: 0, hasDementia: false
+    }));
+
+    $('realEstate').addEventListener('input', () => { $('realEstateRange').value = Math.min(250000, safeNum($('realEstate').value)); updateUI(); });
+    $('realEstateRange').addEventListener('input', () => { $('realEstate').value = $('realEstateRange').value; updateUI(); });
+    $('financialAsset').addEventListener('input', () => { $('financialAssetRange').value = Math.min(20000, safeNum($('financialAsset').value)); updateUI(); });
+    $('financialAssetRange').addEventListener('input', () => { $('financialAsset').value = $('financialAssetRange').value; updateUI(); });
+
+    [
+      'householdSize', 'region', 'isAge65Plus', 'hasPublicPensionExclusion',
+      'hasFoodVoucherMember', 'hasCultureBonusAge', 'housingType', 'deposit', 'monthlyRent',
+      'generalRealEstate', 'recognizedDebt', 'unrecognizedDebt', 'interestRate',
+      'longTermSavings', 'nationalPension', 'otherIncome', 'hasLuxuryCar',
+      'membershipValue', 'careGrade', 'careServiceType', 'hasDementia'
+    ].forEach(id => {
+      $(id).addEventListener('input', updateUI);
+      $(id).addEventListener('change', updateUI);
+    });
+
+    $('toggleJsonBtn').addEventListener('click', () => $('jsonPanel').classList.toggle('hidden'));
+    $('copyJsonBtn').addEventListener('click', () => {
+      const ta = document.createElement('textarea');
+      ta.value = JSON.stringify(latestResult, null, 2);
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        $('toast').classList.remove('opacity-0', 'pointer-events-none');
+        setTimeout(() => $('toast').classList.add('opacity-0', 'pointer-events-none'), 2000);
+      } catch (e) {}
+      document.body.removeChild(ta);
+    });
+
+    updateUI();
+  </script>
+</body>
+</html>
