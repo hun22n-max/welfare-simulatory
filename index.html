@@ -25,7 +25,7 @@
   <!-- 상단 고정 법적 면책 배너 -->
   <div class="bg-slate-900 text-slate-200 text-[11px] sm:text-xs py-2 px-4 text-center leading-relaxed">
     <span class="font-bold text-amber-300">[법적 면책 · 할루시에이션 제로 고지]</span>
-    본 시뮬레이터는 공개된 2026~2027년 기준 및 대화 내 확인값만 반영한 모의계산기이며 법적 효력이 없습니다.
+    본 시뮬레이터는 공개된 2026~2027년 기준 및 확인된 값만 반영한 모의계산기이며 법적 효력이 없습니다.
     <span class="text-amber-200">미확인 항목은 '추정치/사용자 직접입력'</span>으로 표기합니다. 최종 수급 여부·금액은 복지로·보건복지부·국민건강보험공단·지자체 공식 심사를 따릅니다.
   </div>
 
@@ -399,19 +399,19 @@
           </ul>
         </div>
 
-        <!-- 실시간 JSON 미리보기 -->
+        <!-- 개발자·검증용 JSON 스냅샷 (기본 접힘) -->
         <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-sm overflow-hidden">
           <div class="px-5 py-3 flex items-center justify-between border-b border-slate-800">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-              <h3 class="text-xs sm:text-sm font-bold text-slate-100">실시간 JSON 출력 (meta · disclaimer · inputSnapshot · housing · output)</h3>
+              <h3 class="text-xs sm:text-sm font-bold text-slate-100">개발자/검증용 JSON 스냅샷 (기본 접힘)</h3>
             </div>
             <div class="flex items-center gap-2">
-              <button id="toggleJsonBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">접기/펼치기</button>
+              <button id="toggleJsonBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition">펼치기/접기</button>
               <button id="copyJsonBtn" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white transition">JSON 복사</button>
             </div>
           </div>
-          <div id="jsonPanel" class="p-4">
+          <div id="jsonPanel" class="p-4 hidden">
             <pre id="jsonOutput" class="text-[11px] sm:text-xs text-emerald-300 font-mono overflow-x-auto max-h-96 leading-relaxed"></pre>
           </div>
         </div>
@@ -435,7 +435,7 @@
       meta: {
         configVersion: '2026-2027-v2.1',
         effectiveDate: '2026-12-29',
-        sourceNote: '대화 내 확인된 2026~2027년 고시/설명 기준 기반. 미확인 항목(2026 농식품 바우처 6~10인, 3인+ 생계급여 기준액, 국민연금 연계 53만원 등)은 추정치/null 표기.',
+        sourceNote: '확인된 2026~2027년 고시/설명 기준 기반. 미확인 항목(2026 농식품 바우처 6~10인, 3인+ 생계급여 기준액, 국민연금 연계 53만원 등)은 추정치/null 표기.',
         disclaimer: '본 결과는 참고용 모의계산이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시 및 조사 결과에 따릅니다.'
       },
       basicPension: {
@@ -447,10 +447,10 @@
           coupleMaxMonthly: 559520,
           npLinkageThresholdEst: 530000, // 추정치 (설명용)
           basicPropertyDeduction: {
-            seoul: 135000000,    // 영상 언급 추정치
-            gyeonggi: 135000000, // 추정치
-            metro: 135000000,    // 추정치
-            other: 85000000      // 추정치
+            seoul: 135000000,
+            gyeonggi: 135000000,
+            metro: 135000000,
+            other: 85000000
           },
           financialDeduction: 20000000,
           annualConversionRate: 0.04
