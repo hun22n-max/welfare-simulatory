@@ -1,0 +1,93 @@
+name: Validate JSON and Deploy Pages
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  validate-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check nested config folder and validate JSON files
+        run: |
+          python - <<'PY'
+          import json
+          import pathlib
+          import sys
+
+          root = pathlib.Path('.')
+          nested = root / 'config' / 'config'
+          if nested.exists():
+              print('ERROR: Nested directory config/config detected.', file=sys.stderr)
+              sys.exit(1)
+
+          config_dir = root / 'config'
+          json_files = sorted(config_dir.rglob('*.json'))
+          if not json_files:
+              print('ERROR: No JSON files found under config/.', file=sys.stderr)
+              sys.exit(1)
+
+          required_top_keys = {'meta', 'livelihood', 'housingBenefitCapMonthly', 'longTermCare', 'foodVoucherMonthly'}
+          index_path = config_dir / 'index.json'
+          if not index_path.exists():
+              print('ERROR: config/index.json is missing.', file=sys.stderr)
+              sys.exit(1)
+
+          for path in json_files:
+              data = json.loads(path.read_text(encoding='utf-8'))
+              if path.name == 'index.json':
+                  if not isinstance(data, dict) or 'files' not in data:
+                      print(f'ERROR: {path} missing "files" mapping.', file=sys.stderr)
+                      sys.exit(1)
+              else:
+                  missing = required_top_keys - set(data.keys())
+                  if missing:
+                      print(f'ERROR: {path} missing keys: {sorted(missing)}', file=sys.stderr)
+                      sys.exit(1)
+              print(f'OK: {path}')
+          PY
+
+  deploy:
+    needs: validate-json
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
