@@ -178,20 +178,24 @@ export function calculate(inputData, configInput, year = '2026') {
             npLinkageReduction = Math.min(npLinkageReduction, Math.round(bpBaseAmount * 0.5));
         }
         const afterLinkage = Math.max(0, bpBaseAmount - npLinkageReduction);
+
+        // coupleMaxMonthly는 이미 부부감액(20%)이 반영된 합산 상한값이므로 이중 차감하지 않고 분해용으로만 기록
         if (isCouple) {
-            coupleReduction = Math.round(afterLinkage * (bpCfg.coupleReductionRate ?? 0.2));
+            const singleMax = bpCfg.singleMaxMonthly ?? Math.round(bpBaseAmount / 0.8 / 2);
+            const rawCoupleTotal = singleMax * 2;
+            coupleReduction = Math.max(0, rawCoupleTotal - bpBaseAmount);
         }
-        const afterCouple = Math.max(0, afterLinkage - coupleReduction);
+
         const excessOverLimit = Math.max(0, bpIncomeRecog - (bpLimit - 100000));
-        if (excessOverLimit > 0 && afterCouple > 0) {
-            inversionReduction = Math.min(afterCouple, Math.round(excessOverLimit * 0.3));
+        if (excessOverLimit > 0 && afterLinkage > 0) {
+            inversionReduction = Math.min(afterLinkage, Math.round(excessOverLimit * 0.3));
         }
     } else {
         bpBaseAmount = 0;
     }
 
     const bpFinalMonthly = bpEligible
-        ? Math.max(0, bpBaseAmount - npLinkageReduction - coupleReduction - inversionReduction)
+        ? Math.max(0, bpBaseAmount - npLinkageReduction - inversionReduction)
         : 0;
 
     // 6. 5단계 정밀심사 (생계 32% / 의료 40% / 주거 48% / 의료차상위 50% / 일반·탈락)

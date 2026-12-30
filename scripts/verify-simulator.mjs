@@ -159,6 +159,9 @@ function main() {
 
             if (key === 'homeless_dementia') {
                 assert(res.propertyDeductionOrder.jeonseDebtOverlapWarning === false, `${tag}: 채무 0인데 전세 중복 경고 발생`);
+                if (year === '2026') {
+                    assert(res.basicPension.finalMonthly === 559520, `${tag}: 2026 부부 기초연금 559,520원 기대, 실제 ${res.basicPension.finalMonthly}원`);
+                }
             }
             if (key === 'apt_1000m') {
                 assert(res.precisionAudit.disqualifiers.length >= 3, `${tag}: 탈락 사유 분해 부족`);
