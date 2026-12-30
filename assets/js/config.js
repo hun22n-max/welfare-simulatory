@@ -1,6 +1,7 @@
 /**
- * 2026~2027 노후·기초복지 통합 시뮬레이터 설정 모듈
+ * 2026~2027 노후·기초복지 통합 시뮬레이터 설정 모듈 (v2.3)
  * - 내장 폴백(DEFAULT_CONFIG) + 외부 config/*.json 병합 및 연도별 스키마 정규화
+ * - 보훈급여(월남참전·국가유공자) 연도별 상수(localExemptLimit, compBaseDeduction) 정규화·병합
  * - Fail-Closed: 필수 키 누락·파싱 실패 시 내장 폴백으로 전환
  */
 
@@ -47,6 +48,19 @@ const BASE_BASIC_PENSION_2026 = {
     annualConversionRate: 0.04
 };
 
+const BASE_VETERAN_BENEFIT_BY_YEAR = {
+    2026: {
+        localExemptLimit: 450000,
+        compBaseDeduction: 500000,
+        isEstimated: true
+    },
+    2027: {
+        localExemptLimit: 470000,
+        compBaseDeduction: 520000,
+        isEstimated: true
+    }
+};
+
 function buildLivelihoodStandard(medianTable, confirmed2PersonWon, rate = 0.32, confirmedMap = {}) {
     const table = {};
     for (let size = 1; size <= 10; size += 1) {
@@ -82,10 +96,10 @@ const BASE_LIVELIHOOD_STANDARD_2027 = buildLivelihoodStandard(
 
 export const DEFAULT_CONFIG = {
     meta: {
-        configVersion: '2026-2027-v2.2',
-        effectiveDate: '2026-12-29',
+        configVersion: '2026-2027-v2.3',
+        effectiveDate: '2026-12-31',
         sourceNote:
-            '확인된 2026~2027년 고시/설명 기준 기반. 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%) 및 미확인/추정 항목은 별도 배지로 표기.',
+            '확인된 2026~2027년 고시/설명 기준 기반. 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%), 보훈급여 3종 분리 반영 및 미확인/추정 항목은 별도 배지로 표기.',
         disclaimer:
             '본 결과는 참고용 모의계산이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시 및 조사 결과에 따릅니다.'
     },
@@ -103,6 +117,7 @@ export const DEFAULT_CONFIG = {
         2026: { ...BASE_BASIC_PENSION_2026 },
         2027: { ...BASE_BASIC_PENSION_2026, isEstimated: true, fallbackYear: 2026 }
     },
+    veteranBenefit: structuredClone(BASE_VETERAN_BENEFIT_BY_YEAR),
     livelihood: {
         standardMonthly: structuredClone(BASE_LIVELIHOOD_STANDARD_2026),
         standardMonthlyByYear: {
@@ -223,6 +238,24 @@ function normalizeBasicPension(raw, baseBp, yearKey) {
     return out;
 }
 
+function normalizeVeteranBenefit(raw, baseVet, yearKey) {
+    const base = baseVet || BASE_VETERAN_BENEFIT_BY_YEAR;
+    const out = {
+        2026: { ...(base['2026'] || BASE_VETERAN_BENEFIT_BY_YEAR['2026']) },
+        2027: { ...(base['2027'] || BASE_VETERAN_BENEFIT_BY_YEAR['2027']) }
+    };
+    if (!isPlainObject(raw)) return out;
+
+    const hasYearBuckets = isPlainObject(raw['2026']) || isPlainObject(raw['2027']);
+    if (hasYearBuckets) {
+        if (isPlainObject(raw['2026'])) out['2026'] = { ...out['2026'], ...raw['2026'] };
+        if (isPlainObject(raw['2027'])) out['2027'] = { ...out['2027'], ...raw['2027'] };
+    } else {
+        out[yearKey] = { ...out[yearKey], ...raw };
+    }
+    return out;
+}
+
 function mergeConfig(base, ext, yearKey) {
     const cloned = structuredClone(base);
     if (!isPlainObject(ext)) return cloned;
@@ -237,12 +270,17 @@ function mergeConfig(base, ext, yearKey) {
         yearKey
     );
 
+    const extVeteranRaw = isPlainObject(ext.veteranBenefit)
+        ? ext.veteranBenefit
+        : (isPlainObject(ext.veteranBenefits) ? ext.veteranBenefits : null);
+
     const merged = {
         ...cloned,
         ...ext,
         meta: { ...cloned.meta, ...(ext.meta || {}) },
         tierRates: { ...cloned.tierRates, ...(ext.tierRates || {}) },
         basicPension: normalizeBasicPension(ext.basicPension, cloned.basicPension, yearKey),
+        veteranBenefit: normalizeVeteranBenefit(extVeteranRaw, cloned.veteranBenefit, yearKey),
         medianIncome100: normalizeYearMap(ext.medianIncome100, cloned.medianIncome100, yearKey),
         foodVoucherMonthly: normalizeYearMap(ext.foodVoucherMonthly, cloned.foodVoucherMonthly, yearKey),
         housingBenefitCapMonthly: { ...cloned.housingBenefitCapMonthly, ...(ext.housingBenefitCapMonthly || {}) },

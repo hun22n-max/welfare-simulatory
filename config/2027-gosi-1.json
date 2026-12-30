@@ -1,18 +1,19 @@
 {
   "meta": {
-    "schemaVersion": "dto-v2.2",
+    "schemaVersion": "dto-v2.3",
     "configVersion": "2027-gosi-1-partial-2027",
     "year": "2027",
     "inheritedFrom": "2026-gosi-1.json",
     "effectiveDate": "2027-01-01",
-    "lastVerifiedAt": "2026-12-30",
+    "lastVerifiedAt": "2026-12-31",
     "officialSourceUrl": "https://www.bokjiro.go.kr",
     "isEstimatedConfig": true,
-    "sourceNote": "2027년 기준중위소득·생계급여(1~4인) 및 농식품 바우처 초안 반영. 기초연금·5~10인 기준·장기요양 단가는 공식 고시 반영 전까지 참조/폴백 처리.",
+    "sourceNote": "2027년 기준중위소득·생계급여(1~4인) 및 농식품 바우처 초안, 보훈급여(참전·유공자) 3종 분리 반영 상수 포함. 기초연금·5~10인 기준·장기요양 단가·보훈 공제 상한은 공식 고시 반영 전까지 참조/폴백·추정치 처리.",
     "disclaimer": "본 설정 파일은 모의계산 초안이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시를 따릅니다.",
     "fieldSources": {
       "foodVoucherMonthly.2027": "confirmed_draft_2027",
       "basicPension.2027": "pending_official_gosi_fallback_2026",
+      "veteranBenefitDeductions": "estimated",
       "livelihood.standardMonthly": "confirmed_1to4_2027_null_5to10",
       "medianIncome100": "confirmed_1to4_2027_fallback_5to10",
       "tierRates": "confirmed"
@@ -36,6 +37,13 @@
       },
       "financialDeduction": 20000000,
       "annualConversionRate": 0.04
+    }
+  },
+  "veteranBenefit": {
+    "2027": {
+      "localExemptLimit": 470000,
+      "compBaseDeduction": 520000,
+      "isEstimated": true
     }
   },
   "livelihood": {
@@ -115,7 +123,7 @@
       "10": 233000
     }
   },
-  "foodVoucherNote": "2027년 20% 이월·수산물 포함 기준 초안",
+  "foodVoucherNote": "2027년 20% 이월·수산물 포함 기준 초안(노인 단독·노인 2인 가구 제외)",
   "energyVoucherYearly": {
     "1": 295200,
     "2": 407500,

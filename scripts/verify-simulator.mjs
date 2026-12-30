@@ -1,6 +1,6 @@
 /**
- * welfare-simulatory/scripts/verify-simulator.mjs
- * - 2026/2027 고시 JSON 스키마·정규화 및 3종 프리셋 계산 무결성 스모크 검증
+ * welfare-simulatory/scripts/verify-simulator.mjs (v2.3)
+ * - 2026/2027 고시 JSON 스키마·정규화, 보훈급여(veteranBenefit) 3종 산정 및 3종 프리셋 계산 무결성 스모크 검증
  * - 실행: node .\scripts\verify-simulator.mjs
  */
 
@@ -66,14 +66,39 @@ function normalizeBasicPension(raw, baseBp, yearKey) {
     return out;
 }
 
+function normalizeVeteranBenefit(raw, baseVet, yearKey) {
+    const base = baseVet || {
+        2026: { localExemptLimit: 450000, compBaseDeduction: 500000, isEstimated: true },
+        2027: { localExemptLimit: 470000, compBaseDeduction: 520000, isEstimated: true }
+    };
+    const out = {
+        2026: { ...(base['2026'] || {}) },
+        2027: { ...(base['2027'] || {}) }
+    };
+    if (!isPlainObject(raw)) return out;
+    const hasYearBuckets = isPlainObject(raw['2026']) || isPlainObject(raw['2027']);
+    if (hasYearBuckets) {
+        if (isPlainObject(raw['2026'])) out['2026'] = { ...out['2026'], ...raw['2026'] };
+        if (isPlainObject(raw['2027'])) out['2027'] = { ...out['2027'], ...raw['2027'] };
+    } else {
+        out[yearKey] = { ...out[yearKey], ...raw };
+    }
+    return out;
+}
+
 function buildNormalizedConfig(ext, yearKey) {
     const base = structuredClone(DEFAULT_CONFIG);
+    const extVeteranRaw = isPlainObject(ext.veteranBenefit)
+        ? ext.veteranBenefit
+        : (isPlainObject(ext.veteranBenefits) ? ext.veteranBenefits : null);
+
     return {
         ...base,
         ...ext,
         meta: { ...base.meta, ...(ext.meta || {}) },
         tierRates: { ...base.tierRates, ...(ext.tierRates || {}) },
         basicPension: normalizeBasicPension(ext.basicPension, base.basicPension, yearKey),
+        veteranBenefit: normalizeVeteranBenefit(extVeteranRaw, base.veteranBenefit, yearKey),
         medianIncome100: normalizeYearMap(ext.medianIncome100, base.medianIncome100, yearKey),
         foodVoucherMonthly: normalizeYearMap(ext.foodVoucherMonthly, base.foodVoucherMonthly, yearKey),
         housingBenefitCapMonthly: { ...base.housingBenefitCapMonthly, ...(ext.housingBenefitCapMonthly || {}) },
@@ -107,7 +132,8 @@ function assertFiniteResult(result, label) {
         result.taxFreeAccount.taxSavedYearlyWon,
         result.vouchers.foodVoucherMonthly,
         result.vouchers.cultureVoucherYearly,
-        result.vouchers.energyVoucherYearly
+        result.vouchers.energyVoucherYearly,
+        result.veteranBenefit?.totalReflectedWon ?? 0
     ];
     for (const v of numericValues) {
         assert(typeof v === 'number' && Number.isFinite(v), `${label}: 비유한수/NaN 발견 (${v})`);
@@ -125,6 +151,7 @@ function main() {
     const requiredKeys = [
         'meta',
         'basicPension',
+        'veteranBenefit',
         'livelihood',
         'housingBenefitCapMonthly',
         'longTermCare',
@@ -180,6 +207,30 @@ function main() {
     assert(resSeoul.livelihood.incomeRecogWon !== resOther.livelihood.incomeRecogWon, '지역 전환 시 소득인정액 변화 없음');
     console.log(
         `[PASS] 지역 경계 검증(2026 apt_200m) -> 서울 ${resSeoul.livelihood.incomeRecogWon.toLocaleString('ko-KR')}원 vs 농어촌 ${resOther.livelihood.incomeRecogWon.toLocaleString('ko-KR')}원`
+    );
+
+    // 보훈급여 3종 산정 검증 (2026: localExemptLimit=450,000, compBaseDeduction=500,000)
+    const baseVetInput = { ...PRESETS.homeless_dementia };
+    const resBase = calculate(baseVetInput, cfg2026, '2026');
+
+    // A. 국비 참전명예수당 45만 원 단독 -> 전액 제외(0원 반영)
+    const resNational = calculate({ ...baseVetInput, veteran_national_allowance: 45 }, cfg2026, '2026');
+    assert(resNational.veteranBenefit.nationalReflectedWon === 0, '국비 참전명예수당 반영액 0 기대');
+    assert(resNational.livelihood.incomeRecogWon === resBase.livelihood.incomeRecogWon, '국비 참전명예수당으로 소득인정액 변동 발생');
+
+    // B. 지자체 참전수당 한도 내(40만) vs 초과(60만 -> 15만 원 반영)
+    const resLocalIn = calculate({ ...baseVetInput, veteran_local_allowance: 40 }, cfg2026, '2026');
+    assert(resLocalIn.veteranBenefit.localReflectedWon === 0, '지자체 참전수당 한도 내 0원 반영 기대');
+    const resLocalOver = calculate({ ...baseVetInput, veteran_local_allowance: 60 }, cfg2026, '2026');
+    assert(resLocalOver.veteranBenefit.localReflectedWon === 150000, '지자체 참전수당 초과분 150,000원 기대');
+
+    // C. 국가유공자 보상금 80만 -> 기초공제 50만 차감 후 30만 원 반영
+    const resComp = calculate({ ...baseVetInput, veteran_compensation: 80 }, cfg2026, '2026');
+    assert(resComp.veteranBenefit.compReflectedWon === 300000, '국가유공자 보상금 잔액 300,000원 기대');
+    assert(resComp.livelihood.incomeRecogWon === resBase.livelihood.incomeRecogWon + 300000, '보상금 잔액이 소득인정액에 미반영');
+
+    console.log(
+        `[PASS] 보훈급여 3종 검증(2026) -> 국비 제외 ${resNational.veteranBenefit.nationalExemptWon.toLocaleString('ko-KR')}원 | 지방비 초과 ${resLocalOver.veteranBenefit.localReflectedWon.toLocaleString('ko-KR')}원 | 보상금 잔액 ${resComp.veteranBenefit.compReflectedWon.toLocaleString('ko-KR')}원`
     );
 
     console.log('ALL VERIFICATION CHECKS PASSED.');

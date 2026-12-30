@@ -1,8 +1,8 @@
 /**
- * welfare-simulatory/assets/js/app.js
+ * welfare-simulatory/assets/js/app.js (v2.3)
  * - 2026~2027 노후·기초복지 통합 시뮬레이터 진입점(ES Module)
  * - 브라우저 로컬 연산·비전송, URL 쿼리스트링 미노출, localStorage 자동저장 비활성화 유지
- * - 프리셋 컷오프 안내 배너(#presetCutoffNote) 동기화 및 housingPension 파이프라인 호환 확인
+ * - 프리셋 컷오프 안내 배너(#presetCutoffNote) 동기화, 보훈급여(veteran_*) 파이프라인 호환 및 housingPension 호환 확인
  */
 
 import { loadYearConfig } from './config.js';
@@ -15,6 +15,12 @@ import {
     renderAll,
     syncTenureFields
 } from './ui.js';
+
+const VETERAN_FIELDS = Object.freeze([
+    'veteran_national_allowance',
+    'veteran_local_allowance',
+    'veteran_compensation'
+]);
 
 const state = {
     year: '2026',
@@ -32,9 +38,24 @@ function normalizeYear(year) {
     return String(year) === '2027' ? '2027' : '2026';
 }
 
+function normalizeNonNegativeNumber(value) {
+    const num = Number(value);
+    return Number.isFinite(num) && num > 0 ? num : 0;
+}
+
+function normalizeVeteranInput(rawInput) {
+    const base = rawInput && typeof rawInput === 'object' ? rawInput : {};
+    const normalized = { ...base };
+    for (const key of VETERAN_FIELDS) {
+        normalized[key] = normalizeNonNegativeNumber(base[key]);
+    }
+    return normalized;
+}
+
 function getFallbackPreset(key) {
     const map = PRESETS || {};
-    return map[key] || map.apt_200m || Object.values(map)[0] || {};
+    const preset = map[key] || map.apt_200m || Object.values(map)[0] || {};
+    return normalizeVeteranInput(preset);
 }
 
 function syncYearButtons(year) {
@@ -64,7 +85,7 @@ function syncPresetButtons(presetKey) {
 
 function recomputeAndRender() {
     try {
-        const input = readInputFromDOM();
+        const input = normalizeVeteranInput(readInputFromDOM());
         const quickRegion = document.getElementById('quickRegionSwitch');
         if (quickRegion && input?.region && quickRegion.value !== input.region) {
             quickRegion.value = input.region;
@@ -74,10 +95,17 @@ function recomputeAndRender() {
         const activeConfig = state.configMeta?.config ?? null;
         const result = calculate(input, activeConfig, activeYear);
 
-        // 2026 vs 2027 검증 시 스냅샷·콘솔에서 실제 적용 연도/설정 파일 확인용
+        // 2026 vs 2027 검증 시 스냅샷·콘솔에서 실제 적용 연도/설정 파일·보훈급여 반영 요약 확인용
         if (result && typeof result === 'object') {
             result.appliedYear = activeYear;
             result.appliedConfigFile = state.configMeta?.fileName ?? null;
+            if (!result.veteranBenefitSummary) {
+                result.veteranBenefitSummary = {
+                    nationalExempt: input.veteran_national_allowance,
+                    localInput: input.veteran_local_allowance,
+                    compensationInput: input.veteran_compensation
+                };
+            }
         }
 
         renderAll(activeYear, state.configMeta, result, input);

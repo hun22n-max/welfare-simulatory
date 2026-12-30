@@ -1,6 +1,7 @@
 /**
- * welfare-simulatory/assets/js/ui.js
+ * welfare-simulatory/assets/js/ui.js (v2.3)
  * - DOM 렌더링, 5단계 정밀심사 사다리, 1·2종 추정 배지, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
+ * - 보훈급여(월남참전·국가유공자) 3종 필드 바인딩·프리셋 기본값·초기화·JSON 복원 연동
  * - 주택연금(역모기지) 간이 모의 입·출력 및 우대형 검토 표기 연동(공시지가 단일화)
  * - 생계급여 기초연금 차감 후 실제 금액(cashBenefitNetEst) 및 보장총액 보조 표기 반영
  */
@@ -38,6 +39,9 @@ export const PRESETS = {
         unrecognizedDebtMan: 0,
         npMonthlyMan: 45,
         otherIncomeMan: 0,
+        veteran_national_allowance: 0,
+        veteran_local_allowance: 0,
+        veteran_compensation: 0,
         interestRatePct: 2.5,
         careGrade: 4,
         hasDementia: true,
@@ -68,6 +72,9 @@ export const PRESETS = {
         unrecognizedDebtMan: 0,
         npMonthlyMan: 80,
         otherIncomeMan: 0,
+        veteran_national_allowance: 0,
+        veteran_local_allowance: 0,
+        veteran_compensation: 0,
         interestRatePct: 2.5,
         careGrade: 0,
         hasDementia: false,
@@ -98,6 +105,9 @@ export const PRESETS = {
         unrecognizedDebtMan: 2000,
         npMonthlyMan: 160,
         otherIncomeMan: 40,
+        veteran_national_allowance: 0,
+        veteran_local_allowance: 0,
+        veteran_compensation: 0,
         interestRatePct: 3.0,
         careGrade: 0,
         hasDementia: false,
@@ -126,7 +136,7 @@ function numVal(id, fallback = 0) {
     const node = el(id);
     if (!node) return fallback;
     const v = Number(node.value);
-    return Number.isFinite(v) ? v : fallback;
+    return Number.isFinite(v) ? Math.max(0, v) : fallback;
 }
 
 function boolVal(id) {
@@ -151,6 +161,9 @@ export function readInputFromDOM() {
         unrecognizedDebtMan: numVal('unrecognizedDebtMan', 0),
         npMonthlyMan: numVal('npMonthlyMan', 0),
         otherIncomeMan: numVal('otherIncomeMan', 0),
+        veteran_national_allowance: numVal('veteran_national_allowance', 0),
+        veteran_local_allowance: numVal('veteran_local_allowance', 0),
+        veteran_compensation: numVal('veteran_compensation', 0),
         interestRatePct: numVal('interestRatePct', 2.5),
         careGrade: numVal('careGrade', 0),
         hasDementia: boolVal('hasDementia'),
@@ -181,12 +194,18 @@ export function applyInputToDOM(preset) {
         'unrecognizedDebtMan',
         'npMonthlyMan',
         'otherIncomeMan',
+        'veteran_national_allowance',
+        'veteran_local_allowance',
+        'veteran_compensation',
         'interestRatePct',
         'careGrade'
     ];
     for (const key of mapNum) {
         const node = el(key);
-        if (node && preset[key] !== undefined) node.value = String(preset[key]);
+        if (node) {
+            const val = preset[key] !== undefined ? preset[key] : 0;
+            node.value = String(val);
+        }
     }
     const mapBool = [
         'isCouple',
@@ -341,6 +360,13 @@ function renderDisqualifiers(result) {
         items.push('전세 보증금·인정채무 중복 입력 주의(실제 대출/선순위 채권 이중 차감 여부 확인)');
     }
 
+    const vet = result?.veteranBenefit;
+    if (vet && (vet.nationalAllowanceWon > 0 || vet.localAllowanceWon > 0 || vet.compensationWon > 0)) {
+        items.push(
+            `보훈급여 반영: 국비 제외 ${fmtMan(vet.nationalExemptWon)} · 지자체 초과분 ${fmtMan(vet.localReflectedWon)} · 보상금 잔액 ${fmtMan(vet.compReflectedWon)}`
+        );
+    }
+
     if (items.length === 0) {
         const typeNote = audit.medicalTypeEst
             ? ` · ${audit.medicalTypeEst}(${audit.medicalTypeReason || ''})`
@@ -348,7 +374,14 @@ function renderDisqualifiers(result) {
         listNode.innerHTML = `<li class="text-emerald-700 font-medium">현재 입력 기준 치명적 배제 사유 없음${typeNote}(공식 심사 서류 확인 필요)</li>`;
         return;
     }
-    listNode.innerHTML = items.map((item) => `<li class="text-red-700 font-medium">• ${item}</li>`).join('');
+
+    listNode.innerHTML = items
+        .map((item) => {
+            const isVetNote = String(item).startsWith('보훈급여 반영:');
+            const cls = isVetNote ? 'text-sky-800 font-medium' : 'text-red-700 font-medium';
+            return `<li class="${cls}">• ${item}</li>`;
+        })
+        .join('');
 }
 
 function renderBoundaryHints(result) {

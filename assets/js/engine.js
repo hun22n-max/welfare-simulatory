@@ -1,6 +1,10 @@
 /**
- * 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈
+ * 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈 (v2.3)
  * - 기존 기초연금·생계급여·재산 공제 순서(주거 → 일반 → 금융) 유지
+ * - 보훈급여(월남참전·국가유공자) 3종 분리 반영 추가:
+ *   1) veteran_national_allowance (국비 참전명예수당): 전액 제외(0원 반영)
+ *   2) veteran_local_allowance (지자체 참전수당): 연도별 제외 상한(localExemptLimit) 초과분만 반영
+ *   3) veteran_compensation (국가유공자 보상금 등): 연도별 기초공제액(compBaseDeduction) 차감 후 잔액 반영
  * - 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%·일반/탈락) 및 탈락 사유 분해 추가
  * - 1·2단계 공통 의료급여 1종/2종 사전 추정(medicalTypeEst) 추가
  * - 경계값(턱걸이) 역산 힌트 및 전세 부채 중복 차감 주의 신호 제공
@@ -191,6 +195,27 @@ function resolveLivelihoodYearConfig(config, yearKey) {
     };
 }
 
+function resolveVeteranBenefitYearConfig(config, yearKey) {
+    const defaultsByYear = {
+        '2026': { localExemptLimit: 450000, compBaseDeduction: 500000, isEstimated: true },
+        '2027': { localExemptLimit: 470000, compBaseDeduction: 520000, isEstimated: true }
+    };
+    const fallback = defaultsByYear[yearKey] || defaultsByYear['2026'];
+
+    const cfgRoot = config?.veteranBenefit || config?.veteranBenefits || {};
+    const yearNode = cfgRoot?.[yearKey] && typeof cfgRoot[yearKey] === 'object' ? cfgRoot[yearKey] : {};
+    const flatNode = cfgRoot && typeof cfgRoot === 'object' ? cfgRoot : {};
+
+    const localExemptLimitRaw = yearNode.localExemptLimit ?? flatNode.localExemptLimit ?? fallback.localExemptLimit;
+    const compBaseDeductionRaw = yearNode.compBaseDeduction ?? flatNode.compBaseDeduction ?? fallback.compBaseDeduction;
+
+    return {
+        localExemptLimit: Math.max(0, Number(localExemptLimitRaw) || 0),
+        compBaseDeduction: Math.max(0, Number(compBaseDeductionRaw) || 0),
+        isEstimated: Boolean(yearNode.isEstimated ?? flatNode.isEstimated ?? fallback.isEstimated)
+    };
+}
+
 function buildBoundaryHint({ label, excessWon, rateMonthly, assetDeductionRate = 0.04, fallbackNote }) {
     if (!Number.isFinite(excessWon)) {
         return { label, status: 'UNKNOWN', excessWon: null, signal: fallbackNote || '기준값 미확인' };
@@ -228,6 +253,7 @@ export function calculate(inputData, configInput, year = '2026') {
     const yearKey = String(year) === '2027' ? '2027' : '2026';
     const bpCfg = resolveBasicPensionYearConfig(config, yearKey);
     const lhCfg = resolveLivelihoodYearConfig(config, yearKey);
+    const vetCfg = resolveVeteranBenefitYearConfig(config, yearKey);
     const rates = lhCfg.rates || DEFAULT_CONFIG.livelihood.rates;
 
     const householdSize = Math.max(1, Math.min(10, Number(input.householdSize) || 2));
@@ -249,6 +275,16 @@ export function calculate(inputData, configInput, year = '2026') {
     const otherIncomeWon = won(input.otherIncomeMan);
     const hasOccupationalPension = Boolean(input.hasOccupationalPension);
     const hasLuxuryCar = Boolean(input.hasLuxuryCar);
+
+    // 1-1. 보훈급여(월남참전·국가유공자) 3종 분리 산정
+    const veteranNationalWon = Math.max(0, won(input.veteran_national_allowance));
+    const veteranLocalWon = Math.max(0, won(input.veteran_local_allowance));
+    const veteranCompWon = Math.max(0, won(input.veteran_compensation));
+
+    const veteranNationalReflectedWon = 0; // 국비 참전명예수당 전액 제외
+    const veteranLocalReflectedWon = Math.max(0, veteranLocalWon - vetCfg.localExemptLimit);
+    const veteranCompReflectedWon = Math.max(0, veteranCompWon - vetCfg.compBaseDeduction);
+    const veteranTotalReflectedWon = veteranNationalReflectedWon + veteranLocalReflectedWon + veteranCompReflectedWon;
 
     // 정밀심사 추가 입력 플래그 (기본값 false로 하위 호환)
     const hasHighIncomeSupporter = Boolean(input.hasHighIncomeSupporter);
@@ -288,7 +324,7 @@ export function calculate(inputData, configInput, year = '2026') {
     const financialMonthlyIncomeEq = Math.round(financialNetWon * rates.financialMonthly);
 
     const totalPropertyIncomeEq = housingMonthlyIncomeEq + generalMonthlyIncomeEq + financialMonthlyIncomeEq;
-    const earnedOrOtherIncomeWon = npMonthlyWon + otherIncomeWon + monthlyInterestWon;
+    const earnedOrOtherIncomeWon = npMonthlyWon + otherIncomeWon + monthlyInterestWon + veteranTotalReflectedWon;
     const lhTotalIncomeRecog = Math.round(earnedOrOtherIncomeWon + totalPropertyIncomeEq);
 
     // 4. 5단계 정밀심사 기준액 (생계 32% / 의료 40% / 주거 48% / 의료차상위 50% / 일반·탈락)
@@ -319,7 +355,7 @@ export function calculate(inputData, configInput, year = '2026') {
             ? Math.max(0, lhStandardWon - lhTotalIncomeRecog)
             : 0;
 
-    // 5. 기초연금 계산 (2026 부부감액 20% / 2027 저소득 0~45% 부부감액 10% 완화 반영)
+    // 5. 기초연금 계산 (보훈 참전명예수당은 기초연금 소득인정액 제외 · 보상금 잔액만 참고 반영)
     const bpLimit = isCouple ? bpCfg.coupleLimit : bpCfg.singleLimit;
     const bpPropertyBasicDed = bpCfg.basicPropertyDeduction?.[region] ?? 85000000;
     const bpFinancialDed = bpCfg.financialDeduction ?? 20000000;
@@ -331,7 +367,7 @@ export function calculate(inputData, configInput, year = '2026') {
     );
     const bpFinancialBase = Math.max(0, financialWon - bpFinancialDed);
     const bpPropertyMonthlyEq = Math.round(((bpPropertyBase + bpFinancialBase) * bpAnnualRate) / 12);
-    const bpIncomeRecog = Math.round(npMonthlyWon + otherIncomeWon + monthlyInterestWon + bpPropertyMonthlyEq);
+    const bpIncomeRecog = Math.round(npMonthlyWon + otherIncomeWon + monthlyInterestWon + veteranCompReflectedWon + bpPropertyMonthlyEq);
 
     const ratioToLimit = bpLimit > 0 ? bpIncomeRecog / bpLimit : 1;
     const isLowIncomeTier2027 = ratioToLimit <= (45 / 70);
@@ -540,6 +576,19 @@ export function calculate(inputData, configInput, year = '2026') {
         isCouple,
         region,
         tenureType,
+        veteranBenefit: {
+            nationalAllowanceWon: veteranNationalWon,
+            nationalExemptWon: veteranNationalWon,
+            nationalReflectedWon: veteranNationalReflectedWon,
+            localAllowanceWon: veteranLocalWon,
+            localExemptLimitWon: vetCfg.localExemptLimit,
+            localReflectedWon: veteranLocalReflectedWon,
+            compensationWon: veteranCompWon,
+            compBaseDeductionWon: vetCfg.compBaseDeduction,
+            compReflectedWon: veteranCompReflectedWon,
+            totalReflectedWon: veteranTotalReflectedWon,
+            isEstimated: vetCfg.isEstimated
+        },
         propertyDeductionOrder: {
             housing: { base: housingBaseWon, debtDed: housingDebtDed, basicDed: housingBasicDed, net: housingNetWon, monthlyEq: housingMonthlyIncomeEq },
             general: { base: generalBaseWon, debtDed: generalDebtDed, net: generalNetWon, monthlyEq: generalMonthlyIncomeEq },

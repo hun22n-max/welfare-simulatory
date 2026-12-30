@@ -1,19 +1,20 @@
 {
   "meta": {
-    "schemaVersion": "dto-v2.2",
+    "schemaVersion": "dto-v2.3",
     "configVersion": "2026-gosi-1",
     "year": "2026",
-    "effectiveDate": "2026-12-29",
-    "lastVerifiedAt": "2026-12-29",
+    "effectiveDate": "2026-12-31",
+    "lastVerifiedAt": "2026-12-31",
     "officialSourceUrl": "https://www.bokjiro.go.kr",
     "isEstimatedConfig": true,
-    "sourceNote": "2026년 기준값 반영. 미확인 항목(3인+ 생계급여 기준액, 2026 농식품 바우처 6~10인, 국민연금 연계 53만원 등)은 null 또는 추정치 표기.",
+    "sourceNote": "2026년 기준값 반영. 보훈급여(참전·유공자) 3종 분리 반영 상수 포함. 미확인 항목(3인+ 생계급여 기준액, 2026 농식품 바우처 6~10인, 국민연금 연계 53만원, 보훈 공제 상한 등)은 null 또는 추정치 표기.",
     "disclaimer": "본 결과는 참고용 모의계산이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시 및 조사 결과에 따릅니다.",
     "fieldSources": {
       "livelihoodStandard2Person": "confirmed",
       "livelihoodStandardOther": "estimated_or_null",
       "basicPensionBase": "confirmed_or_estimated",
       "basicPensionNpLinkage": "estimated",
+      "veteranBenefitDeductions": "estimated",
       "housingBenefitCapMonthly": "confirmed",
       "longTermCareLimits": "confirmed",
       "foodVoucher1To5": "confirmed",
@@ -38,6 +39,13 @@
       },
       "financialDeduction": 20000000,
       "annualConversionRate": 0.04
+    }
+  },
+  "veteranBenefit": {
+    "2026": {
+      "localExemptLimit": 450000,
+      "compBaseDeduction": 500000,
+      "isEstimated": true
     }
   },
   "livelihood": {
@@ -98,7 +106,7 @@
       "10": null
     }
   },
-  "foodVoucherNote": "잔액 10% 이상 시 전액 소멸(6~10인 미확인)",
+  "foodVoucherNote": "잔액 10% 이상 시 전액 소멸(6~10인 미확인 · 노인 단독/2인 가구 제외)",
   "energyVoucherYearly": {
     "1": 295200,
     "2": 407500,

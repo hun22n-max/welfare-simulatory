@@ -1,4 +1,4 @@
-/* 2026~2027 노후·기초복지 통합 시뮬레이터 스타일 */
+/* 2026~2027 노후·기초복지 통합 시뮬레이터 스타일 (v2.3) */
 
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -76,6 +76,18 @@ input[type="range"] {
     border: 1px solid #bfdbfe;
 }
 
+.badge-veteran {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.45rem;
+    border-radius: 0.375rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    background: #e0f2fe;
+    color: #0369a1;
+    border: 1px solid #bae6fd;
+}
+
 /* 5단계 정밀심사 사다리 (생계 32% / 의료 40% / 주거 48% / 의료차상위 50% / 탈락) */
 .tier-ladder {
     display: grid;
@@ -132,6 +144,23 @@ input[type="range"] {
     border-radius: 9999px;
     background: #2563eb;
     color: #ffffff;
+}
+
+/* 보훈급여 3종 입력 강조 및 안내 (v2.3 신규) */
+.veteran-card {
+    border-color: #bae6fd;
+    background: #ffffff;
+}
+
+.veteran-input-exempt {
+    background: #f0f9ff;
+    border-color: #7dd3fc;
+}
+
+.veteran-input-exempt:focus {
+    outline: none;
+    border-color: #0284c7;
+    box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.15);
 }
 
 /* 입력 기준 명확화 보조 텍스트 */
