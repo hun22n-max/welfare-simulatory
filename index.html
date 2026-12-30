@@ -187,7 +187,12 @@
         </div>
 
         <div id="ownEstateField">
-          <label for="housingEstateMan" class="block text-xs font-semibold text-slate-700">주거용 공시지가(주택공시가격·만원)</label>
+          <div class="flex items-center justify-between gap-2">
+            <label for="housingEstateMan" class="block text-xs font-semibold text-slate-700">주거용 공시지가(주택공시가격·만원)</label>
+            <a href="#housingPensionGuide"
+               onclick="const d=document.getElementById('housingPensionGuide'); if(d){d.open=true;}"
+               class="text-[11px] font-bold text-indigo-700 underline whitespace-nowrap hover:text-indigo-900">[주택연금 팁]</a>
+          </div>
           <span class="input-basis-hint">실거래가·시세 아님, 부채 차감 전 공시 기준액</span>
           <input id="housingEstateMan" type="number" min="0" step="100" value="20000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
         </div>
@@ -230,7 +235,12 @@
         <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">3. 금융재산 · 신고 소득총액</h2>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label for="financialMan" class="block text-xs font-semibold text-slate-700">금융재산 총액(만원)</label>
+            <div class="flex items-center justify-between gap-2">
+              <label for="financialMan" class="block text-xs font-semibold text-slate-700">금융재산 총액(만원)</label>
+              <a href="#financialCalcGuide"
+                 onclick="const d=document.getElementById('financialCalcGuide'); if(d){d.open=true;}"
+                 class="text-[11px] font-bold text-emerald-700 underline whitespace-nowrap hover:text-emerald-900">[공제·계산 팁]</a>
+            </div>
             <span class="input-basis-hint">예·적금·증권 잔액 합산</span>
             <input id="financialMan" type="number" min="0" step="100" value="5000" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold" />
           </div>
@@ -660,6 +670,96 @@
             </ul>
             <p class="text-[10px] text-slate-500 pt-1.5 border-t border-slate-100">
               ※ 위 상식 안내는 2026년 기준 일반적인 법령·실무 요약이며 법적 효력이 없습니다. 개별 가구의 소명 인정 여부 및 처분기간 산정은 관할 지자체·국민연금공단·세무서 확인이 필요합니다.
+            </p>
+          </div>
+        </details>
+
+        <!-- 접이식 4: 주거용 공시지가 보유자 · 주택연금 활용 상식 -->
+        <details id="housingPensionGuide" class="rounded-2xl border border-indigo-200 bg-indigo-50/70 text-xs text-slate-700 overflow-hidden">
+          <summary class="cursor-pointer select-none px-4 py-3 font-bold text-indigo-900 hover:bg-indigo-100/60">
+            🏠 주택 보유자 상식: 주택연금(역모기지) 등록 시 공시지가·인정부채 입력법
+          </summary>
+          <div class="px-4 pb-4 pt-2 space-y-2.5 border-t border-indigo-200 leading-relaxed bg-white/80">
+            <p class="text-[11px]">
+              주택연금은 내 집(공시지가)을 담보로 매달 생활비를 빌려 쓰는 구조이므로, <strong>가입 직후 공시지가 전액이 빚이 되는 것이 아니라 매달 수령한 원금 + 보증료 + 이자가 누적 부채로 쌓입니다.</strong>
+            </p>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[11px] bg-white rounded overflow-hidden">
+                <thead>
+                <tr class="bg-indigo-100/80 text-indigo-950">
+                  <th class="border border-indigo-200 px-2.5 py-1.5 text-left whitespace-nowrap">입력 칸</th>
+                  <th class="border border-indigo-200 px-2.5 py-1.5 text-left">정확한 입력 기준</th>
+                  <th class="border border-indigo-200 px-2.5 py-1.5 text-left whitespace-nowrap">주의사항</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td class="border border-indigo-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">주거용 공시지가<br><code>housingEstateMan</code></td>
+                  <td class="border border-indigo-200 px-2.5 py-1.5">해당 주택의 <strong>공시가격 그대로</strong> 입력</td>
+                  <td class="border border-indigo-200 px-2.5 py-1.5">실거래가·시세 아님</td>
+                </tr>
+                <tr class="bg-slate-50/70">
+                  <td class="border border-indigo-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">인정부채총액<br><code>recognizedDebtMan</code></td>
+                  <td class="border border-indigo-200 px-2.5 py-1.5">한국주택금융공사(HF) 조회 기준 <strong>현재까지의 누적 보증잔액</strong> (원금+보증료+이자)</td>
+                  <td class="border border-indigo-200 px-2.5 py-1.5 text-rose-700 font-semibold">공시지가 전액 입력 금지 (가입 초기엔 0~소액)</td>
+                </tr>
+                <tr>
+                  <td class="border border-indigo-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">월 기타소득총액<br><code>otherIncomeMan</code></td>
+                  <td class="border border-indigo-200 px-2.5 py-1.5">주택연금 월 수령액은 <strong>비소득</strong>이므로 제외(<code>0</code>)</td>
+                  <td class="border border-indigo-200 px-2.5 py-1.5">소득으로 넣으면 이중 계산됨</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+            <ul class="list-disc pl-4 space-y-1 text-[11px]">
+              <li><strong>시간이 지날수록 순재산 감소:</strong> 매달 누적 부채가 늘어나면서 <code>순재산 = 공시지가 - 누적 부채</code>가 서서히 줄어들어, 장기적으로 기초연금·주거·의료급여 기준선 안으로 진입할 수 있습니다.</li>
+              <li><strong>금융재산 주의:</strong> 매달 받은 주택연금을 쓰지 않고 통장에 그대로 쌓아두면 부동산 재산은 줄어도 <strong>금융재산(예금)</strong>이 늘어납니다.</li>
+              <li><strong>사후 정산(비소구 원칙):</strong> 부부 모두 사망 후 집을 처분해 정산할 때 <code>집값 > 누적 부채</code>면 차액이 상속되고, <code>집값 < 누적 부채</code>여도 부족분은 자녀에게 청구되지 않습니다.</li>
+            </ul>
+            <p class="text-[10px] text-slate-500 pt-1 border-t border-indigo-100">
+              ※ 2026년 기준 일반적인 제도 요약이며 법적 효력이 없습니다. 세부 부채 인정 범위 및 가입 조건은 한국주택금융공사(HF)·관할 지자체 확인이 필요합니다.
+            </p>
+          </div>
+        </details>
+
+        <!-- 접이식 5: 금융재산 공제·계산 흐름 및 유동잔고 관리 팁 -->
+        <details id="financialCalcGuide" class="rounded-2xl border border-emerald-200 bg-emerald-50/70 text-xs text-slate-700 overflow-hidden">
+          <summary class="cursor-pointer select-none px-4 py-3 font-bold text-emerald-900 hover:bg-emerald-100/60">
+            💳 금융재산 팁: 기본공제 후 계산 구조와 통장 유동잔고 관리 기준
+          </summary>
+          <div class="px-4 pb-4 pt-2 space-y-2.5 border-t border-emerald-200 leading-relaxed bg-white/80">
+            <p class="text-[11px]">
+              통장에 어느 정도 유동잔고를 둘지 보려면 <strong>예·적금·증권 잔액</strong>이 곧바로 1:1 소득으로 잡히는 게 아니라, <strong>공제 → 부채 흡수 → 환산율</strong>을 거쳐 소득인정액에 섞인다는 점을 먼저 봐야 합니다.
+            </p>
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[11px] bg-white rounded overflow-hidden">
+                <thead>
+                <tr class="bg-emerald-100/80 text-emerald-950">
+                  <th class="border border-emerald-200 px-2.5 py-1.5 text-left whitespace-nowrap">구분</th>
+                  <th class="border border-emerald-200 px-2.5 py-1.5 text-left">계산 흐름(개념식)</th>
+                  <th class="border border-emerald-200 px-2.5 py-1.5 text-left whitespace-nowrap">확인 포인트</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td class="border border-emerald-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">기초생활보장<br>(생계·의료·주거)</td>
+                  <td class="border border-emerald-200 px-2.5 py-1.5">(금융재산 − 지침상 공제·미흡수 부채 반영분) × 월 소득환산율</td>
+                  <td class="border border-emerald-200 px-2.5 py-1.5">주거·일반재산 공제 후 남는 부채 흡수 여부 및 지침 기준 확인</td>
+                </tr>
+                <tr class="bg-slate-50/70">
+                  <td class="border border-emerald-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">기초연금<br>(소득인정액)</td>
+                  <td class="border border-emerald-200 px-2.5 py-1.5">(금융재산 − 금융재산 공제액)을 기타재산 합산 후 연 4% ÷ 12 반영</td>
+                  <td class="border border-emerald-200 px-2.5 py-1.5">연도별 공제액·부부합산 기준은 복지부·공단 고시 확인</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+            <ul class="list-disc pl-4 space-y-1 text-[11px]">
+              <li><strong>유동잔고 관리 팁:</strong> 생활비·병원비 결제용 계좌는 <strong>1~2개월치 회전 자금</strong> 중심으로 두고, 만기 도래 예금이나 주택연금 수령액을 방치해 잔액이 불어나지 않게 관리하는 편이 유리합니다.</li>
+              <li><strong>계산식 검증:</strong> 시뮬레이터의 실제 환산값은 <code>engine.js</code> 파라미터와 <code>dedFinancialEq</code> 항목을 기준으로 확인하세요.</li>
+            </ul>
+            <p class="text-[10px] text-slate-500 pt-1 border-t border-emerald-100">
+              ※ 공제 한도와 환산율은 제도·연도별로 다를 수 있으므로 최종 신청 전 관할 지자체·국민연금공단 기준을 대조하세요.
             </p>
           </div>
         </details>
