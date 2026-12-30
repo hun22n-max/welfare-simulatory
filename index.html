@@ -9,8 +9,84 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/css/simulator.css" />
+  <style>
+    @keyframes gateShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .gate-shake { animation: gateShake 0.35s ease; }
+  </style>
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+
+<!-- 재미용 3번 퀴즈 진입 게이트 (실제 보안 아님·공용 PC 고려 sessionStorage 사용) -->
+<div id="funGate" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at top,#1e293b,#090d16);color:#f8fafc;display:flex;align-items:center;justify-content:center;font-family:sans-serif;">
+  <div id="funCard" style="width:330px;background:#111827;border:1px solid #334155;border-radius:16px;padding:24px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.55);">
+    <div id="knockBadge" style="display:inline-block;font-size:12px;padding:4px 10px;border-radius:999px;background:#1e293b;color:#93c5fd;cursor:pointer;user-select:none;">🔒 QUIZ LOCK · 3번 두드려 힌트</div>
+    <h3 style="margin:12px 0 6px;">복지 퀴즈 관문</h3>
+    <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#e2e8f0;">2026년 기초연금 부부감액 비율은? (숫자만)</p>
+    <p id="funHint" style="margin:0 0 16px;font-size:12px;color:#94a3b8;">정답을 입력해야 시뮬레이터가 열립니다.</p>
+
+    <form id="funForm">
+      <input id="funPin" type="text" inputmode="numeric" maxlength="4" placeholder="예: 20"
+             style="width:100%;padding:12px;font-size:20px;text-align:center;border-radius:10px;border:1px solid #475569;background:#0f172a;color:#fff;box-sizing:border-box;" autofocus />
+      <button type="submit" style="margin-top:12px;width:100%;padding:11px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer;">정답 확인 및 입장</button>
+    </form>
+    <p id="funMsg" style="margin:10px 0 0;font-size:12px;color:#f87171;min-height:18px;"></p>
+  </div>
+</div>
+
+<script>
+  (() => {
+    const ANSWER = '20';
+    const gate = document.getElementById('funGate');
+    const card = document.getElementById('funCard');
+    const form = document.getElementById('funForm');
+    const input = document.getElementById('funPin');
+    const msg = document.getElementById('funMsg');
+    const hint = document.getElementById('funHint');
+    const badge = document.getElementById('knockBadge');
+
+    if (sessionStorage.getItem('ws_fun_ok') === '1') {
+      gate.remove();
+      return;
+    }
+
+    let knocks = 0;
+    let knockTimer = null;
+    badge.addEventListener('click', () => {
+      knocks += 1;
+      clearTimeout(knockTimer);
+      knockTimer = setTimeout(() => { knocks = 0; }, 900);
+      if (knocks >= 3) {
+        knocks = 0;
+        hint.textContent = '힌트: 부부 2인 합산 시 깎이는 퍼센트(20)입니다.';
+        badge.textContent = '🔓 HINT UNLOCKED';
+      }
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const normalized = input.value.replace('%', '').trim();
+      if (normalized === ANSWER) {
+        sessionStorage.setItem('ws_fun_ok', '1');
+        gate.style.transition = 'opacity .25s ease';
+        gate.style.opacity = '0';
+        setTimeout(() => gate.remove(), 250);
+      } else {
+        msg.textContent = '땡! 다시 계산해 보세요.';
+        card.classList.remove('gate-shake');
+        void card.offsetWidth;
+        card.classList.add('gate-shake');
+        input.value = '';
+        input.focus();
+      }
+    });
+  })();
+</script>
 
 <!-- 상단 고정 법적 면책 배너 -->
 <div class="bg-slate-900 text-slate-200 text-[11px] sm:text-xs py-2 px-4 text-center leading-relaxed">
@@ -207,7 +283,7 @@
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasFoodVoucherMember" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
-            <span>농식품 바우처 대상 가구원(청년·임산부·영유아·아동) 포함</span>
+            <span>농산물바우처(농식품) 대상 가구원(청년·임산부·영유아·아동) 포함</span>
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasBonusAge" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
@@ -265,6 +341,85 @@
           <div class="text-xs font-bold text-slate-700 mb-1.5">탈락·제약 사유 분해</div>
           <ul id="disqualifierList" class="text-xs space-y-1"></ul>
         </div>
+
+        <!-- 1~5단계 상세 혜택 비교표 (기본 접힘) -->
+        <details style="margin-top:12px; border:1px solid #cbd5e1; border-radius:10px; background:#f8fafc; overflow:hidden;">
+          <summary style="padding:10px 14px; font-weight:700; font-size:13px; color:#0f172a; cursor:pointer; user-select:none; list-style-position:inside;">
+            1~5단계 상세 혜택 비교표 보기 (클릭해서 펼치기)
+          </summary>
+          <div style="overflow-x:auto; padding:0 12px 12px;">
+            <table style="width:100%; border-collapse:collapse; font-size:12px; background:#fff; min-width:720px;">
+              <thead>
+              <tr style="background:#e2e8f0; color:#0f172a;">
+                <th style="border:1px solid #cbd5e1; padding:8px; text-align:left; white-space:nowrap;">구분</th>
+                <th style="border:1px solid #cbd5e1; padding:8px;">1단계: 생계·의료급여<br>(중위 32% 이하)</th>
+                <th style="border:1px solid #cbd5e1; padding:8px;">2단계: 의료급여 단독<br>(중위 40% 이하)</th>
+                <th style="border:1px solid #cbd5e1; padding:8px;">3단계: 주거급여 단독<br>(중위 48% 이하)</th>
+                <th style="border:1px solid #cbd5e1; padding:8px;">4단계: 의료차상위<br>(중위 50% 이하)</th>
+                <th style="border:1px solid #cbd5e1; padding:8px;">5단계: 일반 건강보험 / 탈락<br>(기준 초과·결격)</th>
+              </tr>
+              </thead>
+              <tbody>
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">현금성 생계비</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;"><b>지급</b> (기준액 약 134만 원 - 소득인정액)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미지급</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미지급</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미지급</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미지급</td>
+              </tr>
+              <tr style="background:#f8fafc;">
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">의료비 지원</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;"><b>최대</b> (의료급여 1·2종 수준)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;"><b>최대</b> (의료급여 1·2종 수준)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">일반 건보 적용</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;"><b>본인부담경감</b> (희귀·중증난치성 등)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">일반 건보 적용 (본인부담상한제 등 보편 혜택만)</td>
+              </tr>
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">주거급여</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">임차료/수선비 지원 (지역 상한 내)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">임차료/수선비 지원 (요건 충족 시)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;"><b>핵심 혜택</b> (임차료/수선비 지원)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">별도 요건 충족 시만 가능</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미지급</td>
+              </tr>
+              <tr style="background:#f8fafc;">
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">농산물바우처(먹거리)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">대상(시뮬레이터 기준 · 주류·기호품 제외)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">대상(시뮬레이터 기준 · 주류·기호품 제외)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미대상</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미대상</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미대상</td>
+              </tr>
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">에너지 바우처</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">대상</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">대상</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미대상(별도 지자체 확인)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">대상(시뮬레이터 기준)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미대상</td>
+              </tr>
+              <tr style="background:#f8fafc;">
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">문화누리카드</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">1인 연 15만 원(+연령 보너스)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">1인 연 15만 원(+연령 보너스)</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">요건에 따라 상이</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">요건에 따라 상이</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">미대상</td>
+              </tr>
+              <tr>
+                <td style="border:1px solid #cbd5e1; padding:8px; font-weight:600; white-space:nowrap;">별도 노후 트랙</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">기초연금·장기요양 별도 심사</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">기초연금·장기요양 별도 심사</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">기초연금·장기요양 별도 심사</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">기초연금·장기요양 별도 심사</td>
+                <td style="border:1px solid #cbd5e1; padding:8px;">기초연금·장기요양 별도 가능</td>
+              </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
       </div>
 
       <!-- 핵심 KPI 6개 -->
