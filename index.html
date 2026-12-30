@@ -97,7 +97,7 @@
 
 <!-- 상단 헤더 -->
 <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
-  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
     <div>
       <div class="flex items-center gap-2.5 flex-wrap">
         <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-blue-600 text-white font-bold text-sm shadow-sm">복</span>
@@ -129,19 +129,19 @@
   </div>
 </header>
 
-<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-    <!-- 좌측 입력 패널 -->
-    <section id="simulatorInputs" class="lg:col-span-4 space-y-4 lg:sticky lg:top-24">
+    <!-- 좌측 입력 패널 (슬림화: 긴 상식·설명은 우측 JSON 스냅샷 하단으로 이동) -->
+    <section id="simulatorInputs" class="lg:col-span-4 space-y-3">
       <div class="flex items-center justify-between px-1">
         <span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">입력 · 조건</span>
         <button id="btnReset" type="button" class="text-xs text-blue-600 hover:text-blue-800 font-semibold">프리셋 초기화</button>
       </div>
 
       <!-- 1. 가구·지역 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">1. 가구 · 거주지역</h2>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">1. 가구 · 거주지역</h2>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="householdSize" class="block text-xs font-semibold text-slate-600 mb-1">가구원 수</label>
@@ -175,8 +175,8 @@
       </div>
 
       <!-- 2. 공시지가·임대·부채 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">2. 공시지가 · 임대 · 부채</h2>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">2. 공시지가 · 임대 · 부채</h2>
         <div>
           <label for="tenureType" class="block text-xs font-semibold text-slate-600 mb-1">주거 형태</label>
           <select id="tenureType" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium">
@@ -226,8 +226,8 @@
       </div>
 
       <!-- 3. 금융·신고 소득총액 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2.5">3. 금융재산 · 신고 소득총액</h2>
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <h2 class="text-sm font-bold text-slate-800 border-b border-slate-100 pb-2">3. 금융재산 · 신고 소득총액</h2>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label for="financialMan" class="block text-xs font-semibold text-slate-700">금융재산 총액(만원)</label>
@@ -258,19 +258,24 @@
       </div>
 
       <!-- 4. 정밀심사 게이트 · 요양 -->
-      <details class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5" open>
+      <details class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4" open>
         <summary class="text-sm font-bold text-slate-800 cursor-pointer">4. 정밀심사 게이트 · 장기요양 · 바우처</summary>
-        <div class="mt-4 space-y-2.5 text-xs text-slate-700">
+        <div class="mt-3 space-y-2 text-xs text-slate-700">
           <!-- 의료급여 1종 / 2종 공통 판정 체크란 -->
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-            <p class="font-bold text-slate-800">의료급여 1종·2종 사전 판정 (1·2단계 공통)</p>
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <p class="font-bold text-slate-800">의료급여 1종·2종 사전 판정 (1·2단계 공통)</p>
+              <a href="#gateCheckGuide"
+                 onclick="const d=document.getElementById('gateCheckGuide'); if(d){d.open=true;}"
+                 class="text-[11px] font-bold text-blue-700 underline whitespace-nowrap hover:text-blue-900">[기준 보기]</a>
+            </div>
             <label class="flex items-start gap-2 cursor-pointer">
               <input id="hasNoWorkAbility" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
-              <span><strong>가구원 전원 근로무능력</strong> (예: 80세 이상 부부 단독, 중증장애인 포함 등)</span>
+              <span><strong>가구원 전원 근로무능력</strong> (80세 이상 부부 단독 등)</span>
             </label>
             <label class="flex items-start gap-2 cursor-pointer">
               <input id="hasRareOrChronicDisease" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
-              <span>의료차상위 질환·대상 요건(희귀·중증·만성 6개월+ 등 / 산정특례)</span>
+              <span>의료차상위 질환·대상 요건(희귀·중증·만성 / 산정특례)</span>
             </label>
             <label class="flex items-start gap-2 cursor-pointer">
               <input id="isFacilityResident" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
@@ -284,7 +289,12 @@
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasGiftOrTransferRisk" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-amber-600" />
-            <span>최근 증여·처분 재산 소명 리스크(기타재산 합산 우려)</span>
+            <span>
+              최근 증여·처분 재산 소명 리스크(기타재산 합산 우려)
+              <a href="#giftTraceGuide"
+                 onclick="const d=document.getElementById('giftTraceGuide'); if(d){d.open=true;}"
+                 class="ml-1 inline-block text-[11px] font-bold text-amber-700 underline hover:text-amber-900">[추적 기간 상식]</a>
+            </span>
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasLuxuryCar" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-rose-600" />
@@ -292,7 +302,12 @@
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasOccupationalPension" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-rose-600" />
-            <span>직역연금(공무원·사학·군인) 수급</span>
+            <span>
+              직역연금(공무원·사학·군인) 수급
+              <a href="#gateCheckGuide"
+                 onclick="const d=document.getElementById('gateCheckGuide'); if(d){d.open=true;}"
+                 class="ml-1 inline-block text-[11px] font-bold text-blue-700 underline hover:text-blue-900">[기준]</a>
+            </span>
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasFoodVoucherMember" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
@@ -300,13 +315,18 @@
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasBonusAge" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-blue-600" />
-            <span>문화누리 추가 대상 연령 포함</span>
+            <span>
+              문화누리 추가 대상 연령 포함
+              <a href="#gateCheckGuide"
+                 onclick="const d=document.getElementById('gateCheckGuide'); if(d){d.open=true;}"
+                 class="ml-1 inline-block text-[11px] font-bold text-blue-700 underline hover:text-blue-900">[연령 기준]</a>
+            </span>
           </label>
           <label class="flex items-start gap-2 cursor-pointer">
             <input id="hasDementia" type="checkbox" class="mt-0.5 w-4 h-4 rounded text-amber-600" />
             <span>치매 진단 포함</span>
           </label>
-          <div class="pt-2">
+          <div class="pt-1">
             <label for="careGrade" class="block text-xs font-semibold text-slate-600 mb-1">장기요양 등급</label>
             <select id="careGrade" class="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-medium">
               <option value="0">등급 없음</option>
@@ -317,50 +337,12 @@
               <option value="5">5등급</option>
             </select>
           </div>
-
-          <!-- 4번 패널 체크란 하단: 이해도 돕는 접이식 도우미란 -->
-          <details class="mt-3 rounded-lg border border-blue-200 bg-blue-50/60 text-xs text-slate-700">
-            <summary class="cursor-pointer select-none px-3 py-2 font-semibold text-blue-800 hover:bg-blue-100/60 rounded-lg">
-              💡 체크하기 전에 먼저 읽어보세요 (1·2종 · 장기요양 · 바우처 기준 안내)
-            </summary>
-
-            <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-blue-100 leading-relaxed">
-              <div>
-                <p class="font-semibold text-slate-800">1. 의료급여 1종 · 2종 사전 판정 (1·2단계 공통)</p>
-                <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                  <li><strong>가구원 전원 근로무능력:</strong> 주민등록상 같은 세대원 <strong>모두</strong>가 만 65세 이상(예: 80세 이상 부부 단독)이거나 중증장애인(심한 장애) 등인 경우 체크하세요.</li>
-                  <li><strong>주의:</strong> 만 18~64세 일반 성인 자녀가 같은 세대에 묶여 있으면 체크를 해제해야 합니다(원칙적으로 2종 추정).</li>
-                  <li><strong>중증·희귀·난치성 질환:</strong> 암·희귀질환·중증난치·결핵 등으로 <strong>산정특례 등록</strong>이 된 경우 체크하세요.</li>
-                </ul>
-              </div>
-
-              <div>
-                <p class="font-semibold text-slate-800">2. 장기요양 · 노인돌봄 관련 체크</p>
-                <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                  <li>장기요양등급(1~5등급·인지지원등급)이 있어도 <strong>소득·재산 기준(1·2단계)을 자동 통과시켜 주지는 않습니다.</strong></li>
-                  <li>다만 등급이 있으면 <strong>요양보호사 방문요양·시설급여 본인부담 경감</strong> 및 의료급여 연계 시 체감 비용이 크게 달라집니다.</li>
-                </ul>
-              </div>
-
-              <div>
-                <p class="font-semibold text-slate-800">3. 바우처 · 부양의무자 체크</p>
-                <ul class="list-disc pl-4 mt-1 space-y-0.5">
-                  <li><strong>바우처(노인맞춤돌봄·에너지·문화 등):</strong> 기초생활수급자·차상위 계층이면 별도 신청으로 중복 수령이 가능한 항목이 많습니다.</li>
-                  <li><strong>부양의무자(의료급여 핵심 관문):</strong> 따로 사는 성인 자녀의 소득·재산이 기준을 크게 넘으면, 무재산·고령 가구라도 의료급여에서 탈락할 수 있습니다.</li>
-                </ul>
-              </div>
-
-              <p class="text-[11px] text-slate-500 pt-1 border-t border-blue-100">
-                ※ 이 시뮬레이터의 판정은 사전 점검용 <strong>모의 추정치</strong>입니다. 최종 1·2종 자격 및 급여 확정은 관할 읍·면·동 행정복지센터의 공적 심사 통지서를 기준으로 합니다.
-              </p>
-            </div>
-          </details>
         </div>
       </details>
     </section>
 
     <!-- 우측 정밀심사 대시보드 -->
-    <section class="lg:col-span-8 space-y-5">
+    <section class="lg:col-span-8 space-y-4">
       <!-- 상단 히어로 판정 + 서울/농어촌 경계 스위치 -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -544,6 +526,109 @@
           <div id="jsonActionMsg" class="text-xs text-slate-500"></div>
         </div>
       </details>
+
+      <!-- 우측 하단 접이식 상식 영역 (검증용 JSON 스냅샷 아래) -->
+      <div class="space-y-2.5 pt-1">
+        <!-- 접이식 1: 주요 체크란 판정 기준 요약 -->
+        <details id="gateCheckGuide" class="rounded-2xl border border-blue-200 bg-blue-50/70 text-xs text-slate-700 overflow-hidden">
+          <summary class="cursor-pointer select-none px-4 py-3 font-bold text-blue-900 hover:bg-blue-100/60">
+            💡 체크하기 전에 먼저 읽어보세요 (1·2종 · 문화누리 · 직역연금 · 부양의무자 기준)
+          </summary>
+          <div class="px-4 pb-4 pt-2 space-y-3 border-t border-blue-200 leading-relaxed bg-white/80">
+            <div>
+              <p class="font-bold text-slate-800">1. 의료급여 1종 · 2종 사전 추정 (1·2단계 공통)</p>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li>가구원 전원 근로무능력(예: 80세 이상 부부 단독, 중증장애인 포함), 중증·희귀난치성질환(산정특례), 시설수급 특례 등에 해당하면 <strong>1종</strong>, 근로능력 가구원이 포함된 일반 가구는 <strong>2종</strong>으로 추정됩니다.</li>
+                <li>2인 가구 중 <strong>1명만</strong> 희귀·중증난치성질환자여도 의료차상위(<code>hasRareOrChronicDisease</code>) 체크가 필요하며, 실제 특례·경감은 해당 질환자 <strong>본인 기준</strong>으로 적용됩니다.</li>
+              </ul>
+            </div>
+            <div>
+              <p class="font-bold text-slate-800">2. 문화누리카드 (기본 지원 vs 추가 지원금)</p>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li>기본 발급은 6세 이상(2026년 기준 2020.12.31. 이전 출생자) 수급자·차상위계층 대상이며 <strong>상한 연령 제한이 없습니다</strong>.</li>
+                <li>생애주기별 <strong>추가 지원금(1만 원)</strong>은 <strong>청소년기(13~18세, 2008~2013년생)</strong>와 <strong>준고령기(60~64세, 1962~1966년생)</strong>에만 해당하며, 25세 성인이나 65세·80세 이상은 추가 대상 연령이 아닙니다.</li>
+                <li class="text-slate-600">※ 현재 시뮬레이터 <code>engine.js</code>의 <code>bonusAgeYearly</code> 기본값이 <code>160000</code>으로 설정되어 있으므로 체크를 켜면 연간 합계에 <code>+16만 원</code>이 반영됩니다.</li>
+              </ul>
+            </div>
+            <div>
+              <p class="font-bold text-slate-800">3. 직역연금 수급 (기초연금 제외)</p>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li>공무원연금·사학연금·군인연금·별정우체국연금 수급권자 및 그 배우자는 원칙적으로 기초연금 대상에서 제외됩니다.</li>
+                <li><strong>국민연금</strong>만 수령하는 경우는 직역연금이 아니므로 체크 해제하고 <code>npMonthlyMan</code>에만 입력합니다.</li>
+              </ul>
+            </div>
+            <div>
+              <p class="font-bold text-slate-800">4. 부양의무자 · 장기요양 참고</p>
+              <ul class="list-disc pl-4 mt-1 space-y-0.5">
+                <li>따로 사는 성인 자녀의 소득·재산이 기준을 크게 넘으면, 무재산·고령 가구라도 의료급여에서 탈락할 수 있습니다.</li>
+                <li>장기요양등급이 있어도 소득·재산 기준(1·2단계)을 자동 통과시켜 주지는 않지만, 방문요양·시설급여 본인부담 체감이 크게 달라집니다.</li>
+              </ul>
+            </div>
+          </div>
+        </details>
+
+        <!-- 접이식 2: 복지·은행·국세청 재산 추적 기간 -->
+        <details id="giftTraceGuide" class="rounded-2xl border border-amber-200 bg-amber-50/70 text-xs text-slate-700 overflow-hidden">
+          <summary class="cursor-pointer select-none px-4 py-3 font-bold text-amber-900 hover:bg-amber-100/60">
+            📚 상식 보기: 복지·은행·국세청 재산 추적 기간 (3~5년 vs 10~15년)
+          </summary>
+          <div class="px-4 pb-4 pt-2 space-y-2.5 border-t border-amber-200 leading-relaxed bg-white/80">
+            <div class="overflow-x-auto">
+              <table class="w-full border-collapse text-[11px] bg-white rounded overflow-hidden">
+                <thead>
+                <tr class="bg-amber-100/80 text-amber-950">
+                  <th class="border border-amber-200 px-2.5 py-1.5 text-left whitespace-nowrap">구분</th>
+                  <th class="border border-amber-200 px-2.5 py-1.5 text-left whitespace-nowrap">통상 기준 기간</th>
+                  <th class="border border-amber-200 px-2.5 py-1.5 text-left">실제 확인·적용 내용</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">복지 심사<br>(증여·처분)</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold text-rose-700 whitespace-nowrap">보통 최근 3~5년</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5">일정 기간 내 처분·증여한 재산을 '기타재산'으로 합산. 정당한 사용처(생활비·병원비·부채상환 등) 미소명 시 감액·탈락 사유가 되며, 수급 중에도 연 2회 정기 확인조사를 실시합니다.</td>
+                </tr>
+                <tr class="bg-slate-50/70">
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">은행권<br>(금융거래내역)</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">보통 3~5년</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5">복지 신청 시 금융정보 제공 동의서를 제출하면 '행복e음'으로 계좌 잔액·입출금 내역을 조회합니다. 법정 보존기간(통상 5년 이상) 내 거액 인출·이체는 확인 대상입니다.</td>
+                </tr>
+                <tr>
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">국세청<br>(증여·상속세)</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">신고 10년 /<br>무신고 15년</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5">증여세는 정상 신고 10년, 무신고·부정행위 15년까지 부과(제척기간)할 수 있습니다. (50억 원 초과 부정 포탈은 안 날로부터 1년)</td>
+                </tr>
+                <tr class="bg-slate-50/70">
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">상속 시<br>사전증여 합산</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5 font-semibold whitespace-nowrap">상속인 10년 /<br>비상속인 5년</td>
+                  <td class="border border-amber-200 px-2.5 py-1.5">사망 전 10년 이내 상속인(자녀·배우자 등), 5년 이내 상속인 외(며느리·사위·손주 등)에게 증여한 재산은 상속세 계산에 다시 합산됩니다.</td>
+                </tr>
+                </tbody>
+              </table>
+            </div>
+            <ul class="list-disc pl-4 space-y-0.5 text-[11px]">
+              <li><strong>등기가 없어도 잡히는 이유:</strong> 과거 소유 이력은 등기·세무 전산망에 남고, 애초에 부동산이 없어도 금융정보 제공 동의 후 계좌 거래내역(예·적금 해지, 자녀 계좌 송금, 거액 현금 인출) 조회로 소명 대상이 됩니다.</li>
+              <li><strong>복지 vs 세무:</strong> 복지 기간(보통 3~5년)이 지나도 국세청 무신고 증여 추적(15년)은 별도로 적용될 수 있습니다.</li>
+            </ul>
+          </div>
+        </details>
+
+        <!-- 접이식 3: 연금 연계 · 정당한 지출 증빙 준비 팁 -->
+        <details id="careAndEvidenceGuide" class="rounded-2xl border border-slate-200 bg-slate-100/80 text-xs text-slate-700 overflow-hidden">
+          <summary class="cursor-pointer select-none px-4 py-3 font-bold text-slate-800 hover:bg-slate-200/60">
+            🗂️ 실무 팁: 연금·소득 입력 구분 및 정당한 지출 증빙 보관
+          </summary>
+          <div class="px-4 pb-4 pt-2 space-y-2 border-t border-slate-200 leading-relaxed bg-white/80">
+            <ul class="list-disc pl-4 space-y-1 text-[11px]">
+              <li><strong>연금·소득 분리 입력:</strong> 국민연금 수령액은 <code>npMonthlyMan</code>에, 직역연금·근로·사업·임대 등 기타 정기소득은 <code>otherIncomeMan</code>에 분리해 입력합니다.</li>
+              <li><strong>소명 인정이 쉬운 지출:</strong> 본인·가족 병원비, 실제 생활비(월정액 한도 내), 금융권 기존 부채 상환, 다른 주거지 매입·임차 보증금 등 정당한 지출은 <strong>이체확인증·영수증·부채상환증명서·임대차계약서</strong>를 미리 한 폴더로 묶어 두는 것이 안전합니다.</li>
+            </ul>
+            <p class="text-[10px] text-slate-500 pt-1.5 border-t border-slate-100">
+              ※ 위 상식 안내는 2026년 기준 일반적인 법령·실무 요약이며 법적 효력이 없습니다. 개별 가구의 소명 인정 여부 및 처분기간 산정은 관할 지자체·국민연금공단·세무서 확인이 필요합니다.
+            </p>
+          </div>
+        </details>
+      </div>
     </section>
 
   </div>
