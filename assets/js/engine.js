@@ -1,8 +1,9 @@
 /**
- * 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈
- * - 기존 기초연금·생계급여·재산 공제 순서(주거 → 일반 → 금융) 유지
- * - 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%·일반/탈락) 및 탈락 사유 분해 추가
- * - 경계값(턱걸이) 역산 힌트 및 전세 부채 중복 차감 주의 신호 제공
+ - 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈
+ - - 기존 기초연금·생계급여·재산 공제 순서(주거 → 일반 → 금융) 유지
+ - - 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%·일반/탈락) 및 탈락 사유 분해 추가
+ - - 1·2단계 공통 의료급여 1종/2종 사전 추정(medicalTypeEst) 추가
+ - - 경계값(턱걸이) 역산 힌트 및 전세 부채 중복 차감 주의 신호 제공
  */
 
 import { DEFAULT_CONFIG } from './config.js';
@@ -165,6 +166,8 @@ export function calculate(inputData, configInput, year = '2026') {
     const hasHighIncomeSupporter = Boolean(input.hasHighIncomeSupporter);
     const hasGiftOrTransferRisk = Boolean(input.hasGiftOrTransferRisk);
     const hasRareOrChronicDisease = Boolean(input.hasRareOrChronicDisease);
+    const hasNoWorkAbility = Boolean(input.hasNoWorkAbility);
+    const isFacilityResident = Boolean(input.isFacilityResident);
 
     // 2. 비과세종합저축 & 이자소득 계산
     const taxFreeLimitTotal = householdSize * (config.taxFreeAccount?.limitPerPerson || 50000000);
@@ -323,6 +326,22 @@ export function calculate(inputData, configInput, year = '2026') {
         !assetBlocked
     );
 
+    // 의료급여 1종 / 2종 사전 추정 (1단계·2단계 공통 적용)
+    let medicalTypeEst = null;
+    let medicalTypeReason = '';
+    if (eligibleMedical) {
+        if (hasNoWorkAbility) {
+            medicalTypeEst = '1종 추정';
+            medicalTypeReason = '가구원 전원 근로무능력 요건 충족';
+        } else if (hasRareOrChronicDisease || isFacilityResident) {
+            medicalTypeEst = '1종 추정';
+            medicalTypeReason = '중증·희귀질환 또는 시설수급 특례 요건';
+        } else {
+            medicalTypeEst = '2종 추정';
+            medicalTypeReason = '근로능력 가구원 포함 (일반)';
+        }
+    }
+
     let finalTier = '5단계: 일반 건강보험 / 탈락';
     if (eligibleLivelihood) finalTier = '1단계: 생계·의료급여 대상';
     else if (eligibleMedical) finalTier = '2단계: 의료급여 단독 대상';
@@ -431,6 +450,8 @@ export function calculate(inputData, configInput, year = '2026') {
             eligibleMedical,
             eligibleHousing,
             eligibleMedicalNearPoor,
+            medicalTypeEst,
+            medicalTypeReason,
             finalTier,
             gapToNearPoor,
             disqualifiers,
@@ -438,6 +459,8 @@ export function calculate(inputData, configInput, year = '2026') {
                 hasHighIncomeSupporter,
                 hasGiftOrTransferRisk,
                 hasRareOrChronicDisease,
+                hasNoWorkAbility,
+                isFacilityResident,
                 hasLuxuryCar,
                 hasMembership: membershipWon > 0
             }

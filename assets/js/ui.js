@@ -1,6 +1,6 @@
 /**
- * welfare-simulatory/assets/js/ui.js
- * - DOM 렌더링, 5단계 정밀심사 사다리, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
+ - welfare-simulatory/assets/js/ui.js
+ - - DOM 렌더링, 5단계 정밀심사 사다리, 1·2종 추정 배지, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
  */
 
 import { fmtMan, fmtWon } from './engine.js';
@@ -44,7 +44,9 @@ export const PRESETS = {
         hasBonusAge: true,
         hasHighIncomeSupporter: false,
         hasGiftOrTransferRisk: false,
-        hasRareOrChronicDisease: false
+        hasRareOrChronicDisease: false,
+        hasNoWorkAbility: true,
+        isFacilityResident: false
     },
     apt_200m: {
         label: '공시가격 2억 아파트·2인',
@@ -71,7 +73,9 @@ export const PRESETS = {
         hasBonusAge: false,
         hasHighIncomeSupporter: false,
         hasGiftOrTransferRisk: false,
-        hasRareOrChronicDisease: true
+        hasRareOrChronicDisease: true,
+        hasNoWorkAbility: false,
+        isFacilityResident: false
     },
     apt_1000m: {
         label: '공시가격 10억 아파트·2인',
@@ -98,7 +102,9 @@ export const PRESETS = {
         hasBonusAge: false,
         hasHighIncomeSupporter: true,
         hasGiftOrTransferRisk: true,
-        hasRareOrChronicDisease: false
+        hasRareOrChronicDisease: false,
+        hasNoWorkAbility: false,
+        isFacilityResident: false
     }
 };
 
@@ -148,7 +154,9 @@ export function readInputFromDOM() {
         hasBonusAge: boolVal('hasBonusAge'),
         hasHighIncomeSupporter: boolVal('hasHighIncomeSupporter'),
         hasGiftOrTransferRisk: boolVal('hasGiftOrTransferRisk'),
-        hasRareOrChronicDisease: boolVal('hasRareOrChronicDisease')
+        hasRareOrChronicDisease: boolVal('hasRareOrChronicDisease'),
+        hasNoWorkAbility: boolVal('hasNoWorkAbility'),
+        isFacilityResident: boolVal('isFacilityResident')
     };
 }
 
@@ -182,7 +190,9 @@ export function applyInputToDOM(preset) {
         'hasBonusAge',
         'hasHighIncomeSupporter',
         'hasGiftOrTransferRisk',
-        'hasRareOrChronicDisease'
+        'hasRareOrChronicDisease',
+        'hasNoWorkAbility',
+        'isFacilityResident'
     ];
     for (const key of mapBool) {
         const node = el(key);
@@ -285,7 +295,7 @@ function renderTierLadder(result) {
             else if (s.limit && incomeRecog <= s.limit * 1.1) cls.push('tier-step--borderline');
 
             const statusLabel = s.ok
-                ? '충족'
+                ? (s.key === 'medical' && audit.medicalTypeEst ? `충족 · ${audit.medicalTypeEst}` : '충족')
                 : s.key === 'general'
                     ? (s.active ? '현재 위치' : '기준선')
                     : s.blocked
@@ -319,7 +329,10 @@ function renderDisqualifiers(result) {
     }
 
     if (items.length === 0) {
-        listNode.innerHTML = '<li class="text-emerald-700 font-medium">현재 입력 기준 치명적 배제 사유 없음(공식 심사 서류 확인 필요)</li>';
+        const typeNote = result.precisionAudit?.medicalTypeEst
+            ? ` · ${result.precisionAudit.medicalTypeEst}(${result.precisionAudit.medicalTypeReason})`
+            : '';
+        listNode.innerHTML = `<li class="text-emerald-700 font-medium">현재 입력 기준 치명적 배제 사유 없음${typeNote}(공식 심사 서류 확인 필요)</li>`;
         return;
     }
     listNode.innerHTML = items.map((item) => `<li class="text-red-700 font-medium">• ${item}</li>`).join('');
@@ -344,18 +357,25 @@ export function renderAll(year, configMeta, result, input) {
 
     syncYearButtons(year);
     setText('configStatusBadge', `${year}년 · ${meta.fileName} (${statusLabel})`);
-    setText('heroFinalTier', result.precisionAudit.finalTier);
+
+    const audit = result.precisionAudit;
+    const tierWithType = audit.medicalTypeEst
+        ? `${audit.finalTier} (${audit.medicalTypeEst})`
+        : audit.finalTier;
+    setText('heroFinalTier', tierWithType);
+
     setText('heroRegionLabel', REGION_LABELS[result.region] || result.region);
     setText('heroTenureLabel', TENURE_LABELS[result.tenureType] || result.tenureType);
 
-    const gap = result.precisionAudit.gapToNearPoor;
+    const gap = audit.gapToNearPoor;
+    const typeReasonText = audit.medicalTypeReason ? ` · ${audit.medicalTypeReason}` : '';
     setText(
         'heroGapText',
-        gap === null
+        (gap === null
             ? '기준중위소득 미확인'
             : gap > 0
                 ? `차상위(50%) 기준선 대비 월 ${fmtWon(gap)} 초과`
-                : '차상위(50%) 소득 기준선 이내'
+                : '차상위(50%) 소득 기준선 이내') + typeReasonText
     );
 
     renderTierLadder(result);
