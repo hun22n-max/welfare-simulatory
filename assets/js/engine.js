@@ -41,6 +41,67 @@ function resolveFoodVoucherTable(config, yearKey) {
     return raw;
 }
 
+function resolveBasicPensionYearConfig(config, yearKey) {
+    const base2026 = DEFAULT_CONFIG.basicPension?.['2026'] || {};
+    const cfg2026 = config?.basicPension?.['2026'] || base2026;
+    if (yearKey === '2027') {
+        const cfg2027 = config?.basicPension?.['2027'] || DEFAULT_CONFIG.basicPension?.['2027'] || {};
+        return {
+            ...base2026,
+            ...cfg2026,
+            ...cfg2027,
+            basicPropertyDeduction: {
+                ...(base2026.basicPropertyDeduction || {}),
+                ...(cfg2026.basicPropertyDeduction || {}),
+                ...(cfg2027.basicPropertyDeduction || {})
+            },
+            coupleReductionByTier: {
+                low0To45: 0.10,
+                upper45To70: 0.20,
+                ...(cfg2027.coupleReductionByTier || {})
+            },
+            tierMaxMonthly: {
+                tier0To30: 380000,
+                tier30To45: 359000,
+                tier45To70: 350000,
+                ...(cfg2027.tierMaxMonthly || {})
+            }
+        };
+    }
+    return {
+        ...base2026,
+        ...cfg2026,
+        basicPropertyDeduction: {
+            ...(base2026.basicPropertyDeduction || {}),
+            ...(cfg2026.basicPropertyDeduction || {})
+        },
+        coupleReductionByTier: {
+            low0To45: 0.20,
+            upper45To70: 0.20,
+            ...(cfg2026.coupleReductionByTier || {})
+        }
+    };
+}
+
+function resolveLivelihoodYearConfig(config, yearKey) {
+    const base = DEFAULT_CONFIG.livelihood || {};
+    const cfg = config?.livelihood || {};
+    const yearStd = cfg.standardMonthlyByYear?.[yearKey] || base.standardMonthlyByYear?.[yearKey] || null;
+    return {
+        ...base,
+        ...cfg,
+        rates: {
+            ...(base.rates || {}),
+            ...(cfg.rates || {})
+        },
+        basicPropertyDeduction: {
+            ...(base.basicPropertyDeduction || {}),
+            ...(cfg.basicPropertyDeduction || {})
+        },
+        standardMonthly: yearStd || cfg.standardMonthly || base.standardMonthly || {}
+    };
+}
+
 function buildBoundaryHint({ label, excessWon, rateMonthly, assetDeductionRate = 0.04, fallbackNote }) {
     if (!Number.isFinite(excessWon)) {
         return { label, status: 'UNKNOWN', excessWon: null, signal: fallbackNote || '기준값 미확인' };
@@ -76,8 +137,8 @@ export function calculate(inputData, configInput, year = '2026') {
     const input = inputData || {};
     const config = configInput || DEFAULT_CONFIG;
     const yearKey = String(year) === '2027' ? '2027' : '2026';
-    const bpCfg = config.basicPension?.[yearKey] || config.basicPension?.['2026'] || DEFAULT_CONFIG.basicPension['2026'];
-    const lhCfg = config.livelihood || DEFAULT_CONFIG.livelihood;
+    const bpCfg = resolveBasicPensionYearConfig(config, yearKey);
+    const lhCfg = resolveLivelihoodYearConfig(config, yearKey);
     const rates = lhCfg.rates || DEFAULT_CONFIG.livelihood.rates;
 
     const householdSize = Math.max(1, Math.min(10, Number(input.householdSize) || 2));
@@ -151,7 +212,7 @@ export function calculate(inputData, configInput, year = '2026') {
             ? Math.max(0, lhStandardWon - lhTotalIncomeRecog)
             : 0;
 
-    // 5. 기초연금 계산 (직역연금 배제 + 3대 감액 분해)
+    // 5. 기초연금 계산 (2026 부부감액 20% / 2027 저소득 0~45% 부부감액 10% 완화 반영)
     const bpLimit = isCouple ? bpCfg.coupleLimit : bpCfg.singleLimit;
     const bpPropertyBasicDed = bpCfg.basicPropertyDeduction?.[region] ?? 85000000;
     const bpFinancialDed = bpCfg.financialDeduction ?? 20000000;
@@ -165,13 +226,53 @@ export function calculate(inputData, configInput, year = '2026') {
     const bpPropertyMonthlyEq = Math.round(((bpPropertyBase + bpFinancialBase) * bpAnnualRate) / 12);
     const bpIncomeRecog = Math.round(npMonthlyWon + otherIncomeWon + monthlyInterestWon + bpPropertyMonthlyEq);
 
-    let bpEligible = !hasOccupationalPension && bpIncomeRecog <= bpLimit;
-    let bpBaseAmount = isCouple ? bpCfg.coupleMaxMonthly : bpCfg.singleMaxMonthly;
+    const ratioToLimit = bpLimit > 0 ? bpIncomeRecog / bpLimit : 1;
+    const isLowIncomeTier2027 = ratioToLimit <= (45 / 70);
+    const bpTierApplied = yearKey === '2027'
+        ? (ratioToLimit <= (30 / 70) ? '0-30%' : isLowIncomeTier2027 ? '30-45%' : '45-70%')
+        : 'standard-70%';
+
+    // 2027년 7월 이후 직역연금 저소득(하위 0~45%) 예외 플래그(기본 차단 유지, 감사 정보로 노출)
+    const occupationalPensionWaiver2027 = yearKey === '2027' && isLowIncomeTier2027;
+    const bpOccupationalBlocked = hasOccupationalPension && !(occupationalPensionWaiver2027 && Boolean(bpCfg.allowLowIncomeOccupationalPension2027));
+
+    let bpEligible = !bpOccupationalBlocked && bpIncomeRecog <= bpLimit;
+
+    let singleMaxForCalc = bpCfg.singleMaxMonthly ?? 349700;
+    if (yearKey === '2027' && bpCfg.tierMaxMonthly) {
+        if (bpTierApplied === '0-30%') singleMaxForCalc = bpCfg.tierMaxMonthly.tier0To30 ?? 380000;
+        else if (bpTierApplied === '30-45%') singleMaxForCalc = bpCfg.tierMaxMonthly.tier30To45 ?? 359000;
+        else singleMaxForCalc = bpCfg.tierMaxMonthly.tier45To70 ?? 350000;
+    }
+
+    const coupleReductionRate = isCouple
+        ? (yearKey === '2027'
+            ? (isLowIncomeTier2027
+                ? (bpCfg.coupleReductionByTier?.low0To45 ?? 0.10)
+                : (bpCfg.coupleReductionByTier?.upper45To70 ?? 0.20))
+            : (bpCfg.coupleReductionRate ?? 0.20))
+        : 0;
+
+    let bpBaseAmount = 0;
     let npLinkageReduction = 0;
     let coupleReduction = 0;
     let inversionReduction = 0;
 
     if (bpEligible) {
+        if (isCouple) {
+            const rawCoupleTotal = singleMaxForCalc * 2;
+            const configuredCoupleMax = yearKey === '2026' ? bpCfg.coupleMaxMonthly : null;
+            if (typeof configuredCoupleMax === 'number' && !bpCfg.tierMaxMonthly && bpTierApplied === 'standard-70%') {
+                bpBaseAmount = configuredCoupleMax;
+                coupleReduction = Math.max(0, rawCoupleTotal - bpBaseAmount);
+            } else {
+                coupleReduction = Math.round(rawCoupleTotal * coupleReductionRate);
+                bpBaseAmount = Math.max(0, rawCoupleTotal - coupleReduction);
+            }
+        } else {
+            bpBaseAmount = singleMaxForCalc;
+        }
+
         const linkageThreshold = bpCfg.npLinkageThresholdEst || 530000;
         if (npMonthlyWon > linkageThreshold) {
             npLinkageReduction = Math.round((npMonthlyWon - linkageThreshold) * 0.25);
@@ -179,19 +280,10 @@ export function calculate(inputData, configInput, year = '2026') {
         }
         const afterLinkage = Math.max(0, bpBaseAmount - npLinkageReduction);
 
-        // coupleMaxMonthly는 이미 부부감액(20%)이 반영된 합산 상한값이므로 이중 차감하지 않고 분해용으로만 기록
-        if (isCouple) {
-            const singleMax = bpCfg.singleMaxMonthly ?? Math.round(bpBaseAmount / 0.8 / 2);
-            const rawCoupleTotal = singleMax * 2;
-            coupleReduction = Math.max(0, rawCoupleTotal - bpBaseAmount);
-        }
-
         const excessOverLimit = Math.max(0, bpIncomeRecog - (bpLimit - 100000));
         if (excessOverLimit > 0 && afterLinkage > 0) {
             inversionReduction = Math.min(afterLinkage, Math.round(excessOverLimit * 0.3));
         }
-    } else {
-        bpBaseAmount = 0;
     }
 
     const bpFinalMonthly = bpEligible
@@ -255,7 +347,7 @@ export function calculate(inputData, configInput, year = '2026') {
             rateMonthly: rates.financialMonthly,
             assetDeductionRate: bpAnnualRate
         }),
-        basicPension: hasOccupationalPension
+        basicPension: bpOccupationalBlocked
             ? {
                 label: '기초연금 선정기준액',
                 status: 'BLOCKED',
@@ -321,6 +413,9 @@ export function calculate(inputData, configInput, year = '2026') {
         basicPension: {
             eligible: bpEligible,
             hasOccupationalPension,
+            occupationalPensionWaiver2027,
+            tierApplied: bpTierApplied,
+            coupleReductionRate,
             limitWon: bpLimit,
             incomeRecogWon: bpIncomeRecog,
             baseAmount: bpBaseAmount,

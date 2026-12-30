@@ -26,8 +26,12 @@ const state = {
 
 let yearRequestSeq = 0;
 
+function normalizeYear(year) {
+    return String(year) === '2027' ? '2027' : '2026';
+}
+
 function syncYearButtons(year) {
-    const target = String(year);
+    const target = normalizeYear(year);
     document.querySelectorAll('[data-year-btn]').forEach((btn) => {
         const active = String(btn.dataset.yearBtn) === target;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -53,20 +57,34 @@ function recomputeAndRender() {
     if (quickRegion && quickRegion.value !== input.region) {
         quickRegion.value = input.region;
     }
-    const result = calculate(input, state.configMeta.config, state.year);
-    renderAll(state.year, state.configMeta, result, input);
+
+    const activeYear = normalizeYear(state.year);
+    const activeConfig = state.configMeta?.config ?? null;
+    const result = calculate(input, activeConfig, activeYear);
+
+    // 2026 vs 2027 검증 시 스냅샷·콘솔에서 실제 적용 연도/설정 파일 확인용
+    if (result && typeof result === 'object') {
+        result.appliedYear = activeYear;
+        result.appliedConfigFile = state.configMeta?.fileName ?? null;
+    }
+
+    renderAll(activeYear, state.configMeta, result, input);
 }
 
 async function switchYear(year) {
     const seq = ++yearRequestSeq;
-    const targetYear = String(year) === '2027' ? '2027' : '2026';
+    const targetYear = normalizeYear(year);
     state.year = targetYear;
     syncYearButtons(targetYear);
 
     const loaded = await loadYearConfig(targetYear);
     if (seq !== yearRequestSeq) return;
 
-    state.configMeta = loaded;
+    state.configMeta = loaded || {
+        config: null,
+        sourceStatus: 'fallback',
+        fileName: targetYear === '2027' ? '2027-gosi-1.json' : '2026-gosi-1.json'
+    };
     recomputeAndRender();
 }
 
