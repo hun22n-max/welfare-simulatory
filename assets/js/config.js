@@ -34,6 +34,24 @@ const BASE_BASIC_PENSION_2026 = {
     annualConversionRate: 0.04
 };
 
+function buildEstimatedLivelihoodStandard(rate = 0.32) {
+    const table = {};
+    for (let size = 1; size <= 10; size += 1) {
+        if (size === 2) {
+            table[size] = { value: 1343773, isEstimated: false };
+            continue;
+        }
+        const m100 = BASE_MEDIAN_INCOME_100[size];
+        table[size] = {
+            value: typeof m100 === 'number' ? Math.round(m100 * rate) : null,
+            isEstimated: true
+        };
+    }
+    return table;
+}
+
+const BASE_LIVELIHOOD_STANDARD = buildEstimatedLivelihoodStandard(0.32);
+
 export const DEFAULT_CONFIG = {
     meta: {
         configVersion: '2026-2027-v2.2',
@@ -58,17 +76,10 @@ export const DEFAULT_CONFIG = {
         2027: { ...BASE_BASIC_PENSION_2026, isEstimated: true, fallbackYear: 2026 }
     },
     livelihood: {
-        standardMonthly: {
-            1: { value: 820556, isEstimated: true },
-            2: { value: 1343773, isEstimated: false },
-            3: { value: null, isEstimated: true },
-            4: { value: null, isEstimated: true },
-            5: { value: null, isEstimated: true },
-            6: { value: null, isEstimated: true },
-            7: { value: null, isEstimated: true },
-            8: { value: null, isEstimated: true },
-            9: { value: null, isEstimated: true },
-            10: { value: null, isEstimated: true }
+        standardMonthly: structuredClone(BASE_LIVELIHOOD_STANDARD),
+        standardMonthlyByYear: {
+            2026: structuredClone(BASE_LIVELIHOOD_STANDARD),
+            2027: structuredClone(BASE_LIVELIHOOD_STANDARD)
         },
         basicPropertyDeduction: {
             seoul: 99000000,
@@ -188,6 +199,16 @@ function mergeConfig(base, ext, yearKey) {
     const cloned = structuredClone(base);
     if (!isPlainObject(ext)) return cloned;
 
+    const extLh = isPlainObject(ext.livelihood) ? ext.livelihood : {};
+    const mergedStdByYear = normalizeYearMap(
+        extLh.standardMonthlyByYear || extLh.standardMonthly,
+        cloned.livelihood.standardMonthlyByYear || {
+            2026: cloned.livelihood.standardMonthly,
+            2027: cloned.livelihood.standardMonthly
+        },
+        yearKey
+    );
+
     const merged = {
         ...cloned,
         ...ext,
@@ -207,18 +228,21 @@ function mergeConfig(base, ext, yearKey) {
         taxFreeAccount: { ...cloned.taxFreeAccount, ...(ext.taxFreeAccount || {}) },
         livelihood: {
             ...cloned.livelihood,
-            ...(ext.livelihood || {}),
+            ...extLh,
+            standardMonthlyByYear: mergedStdByYear,
             standardMonthly: {
-                ...cloned.livelihood.standardMonthly,
-                ...(ext.livelihood?.standardMonthly || {})
+                ...(mergedStdByYear[yearKey] || cloned.livelihood.standardMonthly),
+                ...(isPlainObject(extLh.standardMonthly) && !isPlainObject(extLh.standardMonthly['2026'])
+                    ? extLh.standardMonthly
+                    : {})
             },
             basicPropertyDeduction: {
                 ...cloned.livelihood.basicPropertyDeduction,
-                ...(ext.livelihood?.basicPropertyDeduction || {})
+                ...(extLh.basicPropertyDeduction || {})
             },
             rates: {
                 ...cloned.livelihood.rates,
-                ...(ext.livelihood?.rates || {})
+                ...(extLh.rates || {})
             }
         }
     };

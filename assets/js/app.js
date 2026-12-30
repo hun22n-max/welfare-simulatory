@@ -2,6 +2,7 @@
  * welfare-simulatory/assets/js/app.js
  * - 2026~2027 노후·기초복지 통합 시뮬레이터 진입점(ES Module)
  * - 브라우저 로컬 연산·비전송, URL 쿼리스트링 미노출, localStorage 자동저장 비활성화 유지
+ * - 프리셋 컷오프 안내 배너(#presetCutoffNote) 동기화 및 housingPension 파이프라인 호환 확인
  */
 
 import { loadYearConfig } from './config.js';
@@ -11,7 +12,8 @@ import {
     applyInputToDOM,
     bindEvents,
     readInputFromDOM,
-    renderAll
+    renderAll,
+    syncTenureFields
 } from './ui.js';
 
 const state = {
@@ -28,6 +30,11 @@ let yearRequestSeq = 0;
 
 function normalizeYear(year) {
     return String(year) === '2027' ? '2027' : '2026';
+}
+
+function getFallbackPreset(key) {
+    const map = PRESETS || {};
+    return map[key] || map.apt_200m || Object.values(map)[0] || {};
 }
 
 function syncYearButtons(year) {
@@ -49,26 +56,36 @@ function syncPresetButtons(presetKey) {
         btn.classList.toggle('ring-blue-600', active);
         btn.classList.toggle('bg-blue-50', active);
     });
+    const cutoffNote = document.getElementById('presetCutoffNote');
+    if (cutoffNote) {
+        cutoffNote.classList.toggle('hidden', presetKey !== 'apt_1000m');
+    }
 }
 
 function recomputeAndRender() {
-    const input = readInputFromDOM();
-    const quickRegion = document.getElementById('quickRegionSwitch');
-    if (quickRegion && quickRegion.value !== input.region) {
-        quickRegion.value = input.region;
+    try {
+        const input = readInputFromDOM();
+        const quickRegion = document.getElementById('quickRegionSwitch');
+        if (quickRegion && input?.region && quickRegion.value !== input.region) {
+            quickRegion.value = input.region;
+        }
+
+        const activeYear = normalizeYear(state.year);
+        const activeConfig = state.configMeta?.config ?? null;
+        const result = calculate(input, activeConfig, activeYear);
+
+        // 2026 vs 2027 검증 시 스냅샷·콘솔에서 실제 적용 연도/설정 파일 확인용
+        if (result && typeof result === 'object') {
+            result.appliedYear = activeYear;
+            result.appliedConfigFile = state.configMeta?.fileName ?? null;
+        }
+
+        renderAll(activeYear, state.configMeta, result, input);
+    } catch (err) {
+        console.error('[welfare-simulatory] 계산/렌더링 오류:', err);
+        const badge = document.getElementById('configStatusBadge');
+        if (badge) badge.textContent = '렌더 오류 · 콘솔 확인 필요';
     }
-
-    const activeYear = normalizeYear(state.year);
-    const activeConfig = state.configMeta?.config ?? null;
-    const result = calculate(input, activeConfig, activeYear);
-
-    // 2026 vs 2027 검증 시 스냅샷·콘솔에서 실제 적용 연도/설정 파일 확인용
-    if (result && typeof result === 'object') {
-        result.appliedYear = activeYear;
-        result.appliedConfigFile = state.configMeta?.fileName ?? null;
-    }
-
-    renderAll(activeYear, state.configMeta, result, input);
 }
 
 async function switchYear(year) {
@@ -102,15 +119,16 @@ async function init() {
                 recomputeAndRender();
             },
             onReset: () => {
-                const preset = PRESETS[state.presetKey] || PRESETS.apt_200m;
+                const preset = getFallbackPreset(state.presetKey);
                 applyInputToDOM(preset);
                 syncPresetButtons(state.presetKey);
                 recomputeAndRender();
             }
         });
 
-        const initialPreset = PRESETS[state.presetKey] || PRESETS.apt_200m;
+        const initialPreset = getFallbackPreset(state.presetKey);
         applyInputToDOM(initialPreset);
+        syncTenureFields();
         syncPresetButtons(state.presetKey);
         await switchYear(state.year);
     } catch (err) {

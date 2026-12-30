@@ -1,6 +1,7 @@
 /**
- - welfare-simulatory/assets/js/ui.js
- - - DOM 렌더링, 5단계 정밀심사 사다리, 1·2종 추정 배지, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
+ * welfare-simulatory/assets/js/ui.js
+ * - DOM 렌더링, 5단계 정밀심사 사다리, 1·2종 추정 배지, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
+ * - 주택연금(역모기지) 간이 모의 입·출력 및 우대형 검토 표기 연동
  */
 
 import { fmtMan, fmtWon } from './engine.js';
@@ -26,6 +27,8 @@ export const PRESETS = {
         region: 'other',
         tenureType: 'JEONSE',
         housingEstateMan: 0,
+        housingMarketPriceMan: 0,
+        youngestAge: 65,
         generalEstateMan: 0,
         depositMan: 8000,
         monthlyRentMan: 0,
@@ -55,6 +58,8 @@ export const PRESETS = {
         region: 'seoul',
         tenureType: 'OWN',
         housingEstateMan: 20000,
+        housingMarketPriceMan: 0,
+        youngestAge: 65,
         generalEstateMan: 0,
         depositMan: 0,
         monthlyRentMan: 0,
@@ -84,6 +89,8 @@ export const PRESETS = {
         region: 'seoul',
         tenureType: 'OWN',
         housingEstateMan: 100000,
+        housingMarketPriceMan: 0,
+        youngestAge: 65,
         generalEstateMan: 3000,
         depositMan: 0,
         monthlyRentMan: 0,
@@ -136,6 +143,8 @@ export function readInputFromDOM() {
         region: el('region')?.value || 'seoul',
         tenureType: el('tenureType')?.value || 'OWN',
         housingEstateMan: numVal('housingEstateMan', 0),
+        housingMarketPriceMan: numVal('housingMarketPriceMan', 0),
+        youngestAge: numVal('youngestAge', 65),
         generalEstateMan: numVal('generalEstateMan', 0),
         depositMan: numVal('depositMan', 0),
         monthlyRentMan: numVal('monthlyRentMan', 0),
@@ -165,6 +174,8 @@ export function applyInputToDOM(preset) {
     const mapNum = [
         'householdSize',
         'housingEstateMan',
+        'housingMarketPriceMan',
+        'youngestAge',
         'generalEstateMan',
         'depositMan',
         'monthlyRentMan',
@@ -223,8 +234,6 @@ function syncYearButtons(year) {
         const active = String(btn.dataset.yearBtn) === target;
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         btn.classList.toggle('is-active', active);
-        btn.classList.toggle('bg-slate-900', active);
-        btn.classList.toggle('text-white', active);
     });
 }
 
@@ -232,11 +241,18 @@ function renderTierLadder(result) {
     const container = el('tierLadder');
     if (!container) return;
 
-    const audit = result.precisionAudit;
+    const audit = result?.precisionAudit;
+    if (!audit) {
+        container.innerHTML = '';
+        return;
+    }
+
     const limits = audit.tierLimits || {};
-    const incomeRecog = result.livelihood.incomeRecogWon;
-    const assetBlocked = audit.flags.hasLuxuryCar || audit.flags.hasMembership;
-    const supporterBlocked = audit.flags.hasHighIncomeSupporter;
+    const incomeRecog = result?.livelihood?.incomeRecogWon ?? 0;
+    const flags = audit.flags || {};
+    const assetBlocked = Boolean(flags.hasLuxuryCar || flags.hasMembership);
+    const supporterBlocked = Boolean(flags.hasHighIncomeSupporter);
+    const finalTier = String(audit.finalTier || '');
 
     const steps = [
         {
@@ -244,36 +260,36 @@ function renderTierLadder(result) {
             title: '1단계 · 생계',
             rate: '32%',
             limit: limits.livelihood,
-            ok: audit.eligibleLivelihood,
+            ok: Boolean(audit.eligibleLivelihood),
             blocked: assetBlocked || supporterBlocked,
-            active: audit.finalTier.startsWith('1단계')
+            active: finalTier.startsWith('1단계')
         },
         {
             key: 'medical',
             title: '2단계 · 의료',
             rate: '40%',
             limit: limits.medical,
-            ok: audit.eligibleMedical,
+            ok: Boolean(audit.eligibleMedical),
             blocked: assetBlocked || supporterBlocked,
-            active: audit.finalTier.startsWith('2단계')
+            active: finalTier.startsWith('2단계')
         },
         {
             key: 'housing',
             title: '3단계 · 주거',
             rate: '48%',
             limit: limits.housing,
-            ok: audit.eligibleHousing,
+            ok: Boolean(audit.eligibleHousing),
             blocked: assetBlocked,
-            active: audit.finalTier.startsWith('3단계')
+            active: finalTier.startsWith('3단계')
         },
         {
             key: 'nearPoor',
             title: '4단계 · 의료차상위',
             rate: '50%',
             limit: limits.nearPoor,
-            ok: audit.eligibleMedicalNearPoor,
-            blocked: assetBlocked || !audit.flags.hasRareOrChronicDisease,
-            active: audit.finalTier.startsWith('4단계')
+            ok: Boolean(audit.eligibleMedicalNearPoor),
+            blocked: assetBlocked || !flags.hasRareOrChronicDisease,
+            active: finalTier.startsWith('4단계')
         },
         {
             key: 'general',
@@ -282,7 +298,7 @@ function renderTierLadder(result) {
             limit: null,
             ok: false,
             blocked: false,
-            active: audit.finalTier.startsWith('5단계')
+            active: finalTier.startsWith('5단계')
         }
     ];
 
@@ -323,14 +339,15 @@ function renderDisqualifiers(result) {
     const listNode = el('disqualifierList');
     if (!listNode) return;
 
-    const items = [...(result.precisionAudit.disqualifiers || [])];
-    if (result.propertyDeductionOrder?.jeonseDebtOverlapWarning) {
+    const audit = result?.precisionAudit || {};
+    const items = [...(audit.disqualifiers || [])];
+    if (result?.propertyDeductionOrder?.jeonseDebtOverlapWarning) {
         items.push('전세 보증금·인정채무 중복 입력 주의(실제 대출/선순위 채권 이중 차감 여부 확인)');
     }
 
     if (items.length === 0) {
-        const typeNote = result.precisionAudit?.medicalTypeEst
-            ? ` · ${result.precisionAudit.medicalTypeEst}(${result.precisionAudit.medicalTypeReason})`
+        const typeNote = audit.medicalTypeEst
+            ? ` · ${audit.medicalTypeEst}(${audit.medicalTypeReason || ''})`
             : '';
         listNode.innerHTML = `<li class="text-emerald-700 font-medium">현재 입력 기준 치명적 배제 사유 없음${typeNote}(공식 심사 서류 확인 필요)</li>`;
         return;
@@ -339,7 +356,7 @@ function renderDisqualifiers(result) {
 }
 
 function renderBoundaryHints(result) {
-    const hints = result.boundaryHints;
+    const hints = result?.boundaryHints;
     if (!hints) return;
 
     const lines = [
@@ -352,26 +369,28 @@ function renderBoundaryHints(result) {
 }
 
 export function renderAll(year, configMeta, result, input) {
+    if (!result || typeof result !== 'object') return;
+
     const meta = configMeta || { fileName: `${year}-gosi-1.json`, sourceStatus: 'fallback' };
     const statusLabel = meta.sourceStatus === 'external' ? 'JSON' : 'FALLBACK';
 
     syncYearButtons(year);
     setText('configStatusBadge', `${year}년 · ${meta.fileName} (${statusLabel})`);
 
-    const audit = result.precisionAudit;
+    const audit = result.precisionAudit || {};
     const tierWithType = audit.medicalTypeEst
-        ? `${audit.finalTier} (${audit.medicalTypeEst})`
-        : audit.finalTier;
+        ? `${audit.finalTier || '-'} (${audit.medicalTypeEst})`
+        : (audit.finalTier || '-');
     setText('heroFinalTier', tierWithType);
 
-    setText('heroRegionLabel', REGION_LABELS[result.region] || result.region);
-    setText('heroTenureLabel', TENURE_LABELS[result.tenureType] || result.tenureType);
+    setText('heroRegionLabel', REGION_LABELS[result.region] || result.region || '-');
+    setText('heroTenureLabel', TENURE_LABELS[result.tenureType] || result.tenureType || '-');
 
     const gap = audit.gapToNearPoor;
     const typeReasonText = audit.medicalTypeReason ? ` · ${audit.medicalTypeReason}` : '';
     setText(
         'heroGapText',
-        (gap === null
+        (gap === null || gap === undefined
             ? '기준중위소득 미확인'
             : gap > 0
                 ? `차상위(50%) 기준선 대비 월 ${fmtWon(gap)} 초과`
@@ -382,18 +401,38 @@ export function renderAll(year, configMeta, result, input) {
     renderDisqualifiers(result);
     renderBoundaryHints(result);
 
-    setText('incomeRecogVal', fmtWon(result.livelihood.incomeRecogWon));
-    setText('basicPensionVal', `${fmtWon(result.basicPension.finalMonthly)} / 월`);
-    setText('housingBenefitVal', `${fmtWon(result.livelihood.housingBenefitEst)} / 월`);
-    setText('livelihoodCashVal', `${fmtWon(result.livelihood.cashBenefitEst)} / 월`);
-    setText('careLimitVal', `${fmtWon(result.longTermCare.careLimitMonthly)} / 월`);
-    setText('taxSavedVal', `${fmtWon(result.taxFreeAccount.taxSavedYearlyWon)} / 연`);
+    const lh = result.livelihood || {};
+    const bp = result.basicPension || {};
+    const hp = result.housingPension || {};
+    const ltc = result.longTermCare || {};
+    const tax = result.taxFreeAccount || {};
+    const prop = result.propertyDeductionOrder || {};
 
-    setText('dedHousingEq', fmtWon(result.propertyDeductionOrder.housing.monthlyEq));
-    setText('dedGeneralEq', fmtWon(result.propertyDeductionOrder.general.monthlyEq));
-    setText('dedFinancialEq', fmtWon(result.propertyDeductionOrder.financial.monthlyEq));
-    setText('unabsorbedDebtVal', fmtWon(result.propertyDeductionOrder.remainingDebtUnabsorbed));
-    setText('unrecognizedDebtVal', fmtWon(result.propertyDeductionOrder.unrecognizedDebtWon));
+    setText('incomeRecogVal', fmtWon(lh.incomeRecogWon));
+    setText('basicPensionVal', `${fmtWon(bp.finalMonthly)} / 월`);
+
+    if (lh.housingTrack === 'REPAIR_MAINTENANCE' && audit.eligibleHousing) {
+        setText('housingBenefitVal', '자가·수선유지급여 별도');
+    } else {
+        setText('housingBenefitVal', `${fmtWon(lh.housingBenefitEst)} / 월`);
+    }
+
+    if (result.tenureType !== 'OWN') {
+        setText('housingPensionVal', '자가 전용');
+    } else {
+        const prefBadge = hp.isPreferentialCandidate ? ' · 우대형 검토' : '';
+        setText('housingPensionVal', `${fmtWon(hp.estMonthly)} / 월${prefBadge}`);
+    }
+
+    setText('livelihoodCashVal', `${fmtWon(lh.cashBenefitEst)} / 월`);
+    setText('careLimitVal', `${fmtWon(ltc.careLimitMonthly)} / 월`);
+    setText('taxSavedVal', `${fmtWon(tax.taxSavedYearlyWon)} / 연`);
+
+    setText('dedHousingEq', fmtWon(prop.housing?.monthlyEq));
+    setText('dedGeneralEq', fmtWon(prop.general?.monthlyEq));
+    setText('dedFinancialEq', fmtWon(prop.financial?.monthlyEq));
+    setText('unabsorbedDebtVal', fmtWon(prop.remainingDebtUnabsorbed));
+    setText('unrecognizedDebtVal', fmtWon(prop.unrecognizedDebtWon));
 
     const snapshot = {
         meta: {
@@ -411,7 +450,7 @@ export function renderAll(year, configMeta, result, input) {
 
 export function bindEvents({ onYearChange, onPresetSelect, onStateChange, onReset }) {
     document.querySelectorAll('[data-year-btn]').forEach((btn) => {
-        btn.addEventListener('click', () => onYearChange(btn.dataset.yearBtn));
+        btn.addEventListener('click', () => onYearChange?.(btn.dataset.yearBtn));
     });
 
     document.querySelectorAll('[data-preset-key]').forEach((btn) => {
@@ -420,24 +459,24 @@ export function bindEvents({ onYearChange, onPresetSelect, onStateChange, onRese
             if (PRESETS[key]) {
                 applyInputToDOM(PRESETS[key]);
                 onPresetSelect?.(key);
-                onStateChange();
+                onStateChange?.();
             }
         });
     });
 
     el('tenureType')?.addEventListener('change', () => {
         syncTenureFields();
-        onStateChange();
+        onStateChange?.();
     });
 
     el('quickRegionSwitch')?.addEventListener('change', (e) => {
         if (el('region')) el('region').value = e.target.value;
-        onStateChange();
+        onStateChange?.();
     });
 
     const formArea = el('simulatorInputs');
-    formArea?.addEventListener('input', () => onStateChange());
-    formArea?.addEventListener('change', () => onStateChange());
+    formArea?.addEventListener('input', () => onStateChange?.());
+    formArea?.addEventListener('change', () => onStateChange?.());
 
     el('btnReset')?.addEventListener('click', () => {
         onReset?.();
@@ -478,7 +517,7 @@ export function bindEvents({ onYearChange, onPresetSelect, onStateChange, onRese
                 return;
             }
             applyInputToDOM(parsed.input);
-            onStateChange();
+            onStateChange?.();
             setText('jsonActionMsg', 'JSON 스냅샷 입력값을 복원했습니다.');
         } catch (_e) {
             setText('jsonActionMsg', '복원 실패: JSON 형식이 올바르지 않습니다.');

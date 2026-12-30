@@ -1,20 +1,20 @@
 {
   "meta": {
     "schemaVersion": "dto-v2.2",
-    "configVersion": "2027-gosi-1-draft",
+    "configVersion": "2027-gosi-1-partial-2027",
     "year": "2027",
     "inheritedFrom": "2026-gosi-1.json",
     "effectiveDate": "2027-01-01",
     "lastVerifiedAt": "2026-12-30",
     "officialSourceUrl": "https://www.bokjiro.go.kr",
     "isEstimatedConfig": true,
-    "sourceNote": "2027년 농식품 바우처 단가·20% 이월·수산물 포함 기준 반영 초안. 기초연금·생계급여·장기요양 단가는 공식 고시 반영 전까지 2026년 참조 또는 null 처리.",
+    "sourceNote": "2027년 기준중위소득·생계급여(1~4인) 및 농식품 바우처 초안 반영. 기초연금·5~10인 기준·장기요양 단가는 공식 고시 반영 전까지 참조/폴백 처리.",
     "disclaimer": "본 설정 파일은 모의계산 초안이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시를 따릅니다.",
     "fieldSources": {
       "foodVoucherMonthly.2027": "confirmed_draft_2027",
       "basicPension.2027": "pending_official_gosi_fallback_2026",
-      "livelihood.standardMonthly": "partial_estimated_or_null",
-      "medianIncome100": "fallback_2026",
+      "livelihood.standardMonthly": "confirmed_1to4_2027_null_5to10",
+      "medianIncome100": "confirmed_1to4_2027_fallback_5to10",
       "tierRates": "confirmed"
     }
   },
@@ -40,10 +40,10 @@
   },
   "livelihood": {
     "standardMonthly": {
-      "1": { "value": 820556, "isEstimated": true },
-      "2": { "value": 1343773, "isEstimated": true },
-      "3": { "value": null, "isEstimated": true },
-      "4": { "value": null, "isEstimated": true },
+      "1": { "value": 875533, "isEstimated": false },
+      "2": { "value": 1433806, "isEstimated": false },
+      "3": { "value": 1829789, "isEstimated": false },
+      "4": { "value": 2217563, "isEstimated": false },
       "5": { "value": null, "isEstimated": true },
       "6": { "value": null, "isEstimated": true },
       "7": { "value": null, "isEstimated": true },
@@ -130,10 +130,10 @@
   "luxuryCarThresholdWon": 40000000,
   "medianIncome100": {
     "2027": {
-      "1": 2564238,
-      "2": 4199292,
-      "3": 5359036,
-      "4": 6494738,
+      "1": 2736042,
+      "2": 4480645,
+      "3": 5718091,
+      "4": 6929885,
       "5": 7556719,
       "6": 8555952,
       "7": 9515150,
