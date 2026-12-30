@@ -1,0 +1,185 @@
+/**
+ * welfare-simulatory/scripts/verify-simulator.mjs
+ * - 2026/2027 고시 JSON 스키마·정규화 및 3종 프리셋 계산 무결성 스모크 검증
+ * - 실행: node .\scripts\verify-simulator.mjs
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { DEFAULT_CONFIG } from '../assets/js/config.js';
+import { calculate } from '../assets/js/engine.js';
+import { PRESETS } from '../assets/js/ui.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT = path.resolve(__dirname, '..');
+
+function assert(cond, message) {
+    if (!cond) {
+        throw new Error(`ASSERTION FAILED: ${message}`);
+    }
+}
+
+function isPlainObject(v) {
+    return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function readJson(relPath) {
+    const abs = path.join(ROOT, relPath);
+    const raw = fs.readFileSync(abs, 'utf-8');
+    return JSON.parse(raw);
+}
+
+function normalizeYearMap(raw, fallbackByYear, yearKey) {
+    const out = {
+        2026: { ...(fallbackByYear['2026'] || {}) },
+        2027: { ...(fallbackByYear['2027'] || fallbackByYear['2026'] || {}) }
+    };
+    if (!isPlainObject(raw)) return out;
+    const hasYearBuckets = isPlainObject(raw['2026']) || isPlainObject(raw['2027']);
+    if (hasYearBuckets) {
+        if (isPlainObject(raw['2026'])) out['2026'] = { ...out['2026'], ...raw['2026'] };
+        if (isPlainObject(raw['2027'])) out['2027'] = { ...out['2027'], ...raw['2027'] };
+    } else {
+        out[yearKey] = { ...out[yearKey], ...raw };
+    }
+    return out;
+}
+
+function normalizeBasicPension(raw, baseBp, yearKey) {
+    const bp2026Base = baseBp['2026'];
+    const bp2027Base = baseBp['2027'] || { ...bp2026Base, isEstimated: true, fallbackYear: 2026 };
+    const out = {
+        2026: structuredClone(bp2026Base),
+        2027: structuredClone(bp2027Base)
+    };
+    if (!isPlainObject(raw)) return out;
+    const hasYearBuckets = isPlainObject(raw['2026']) || isPlainObject(raw['2027']);
+    if (hasYearBuckets) {
+        if (isPlainObject(raw['2026'])) out['2026'] = { ...out['2026'], ...raw['2026'] };
+        if (isPlainObject(raw['2027'])) out['2027'] = { ...out['2027'], ...raw['2027'] };
+    } else {
+        out[yearKey] = { ...out[yearKey], ...raw };
+    }
+    return out;
+}
+
+function buildNormalizedConfig(ext, yearKey) {
+    const base = structuredClone(DEFAULT_CONFIG);
+    return {
+        ...base,
+        ...ext,
+        meta: { ...base.meta, ...(ext.meta || {}) },
+        tierRates: { ...base.tierRates, ...(ext.tierRates || {}) },
+        basicPension: normalizeBasicPension(ext.basicPension, base.basicPension, yearKey),
+        medianIncome100: normalizeYearMap(ext.medianIncome100, base.medianIncome100, yearKey),
+        foodVoucherMonthly: normalizeYearMap(ext.foodVoucherMonthly, base.foodVoucherMonthly, yearKey),
+        housingBenefitCapMonthly: { ...base.housingBenefitCapMonthly, ...(ext.housingBenefitCapMonthly || {}) },
+        longTermCare: {
+            ...base.longTermCare,
+            ...(ext.longTermCare || {}),
+            monthlyLimit: { ...base.longTermCare.monthlyLimit, ...(ext.longTermCare?.monthlyLimit || {}) }
+        },
+        livelihood: {
+            ...base.livelihood,
+            ...(ext.livelihood || {}),
+            standardMonthly: { ...base.livelihood.standardMonthly, ...(ext.livelihood?.standardMonthly || {}) },
+            basicPropertyDeduction: { ...base.livelihood.basicPropertyDeduction, ...(ext.livelihood?.basicPropertyDeduction || {}) },
+            rates: { ...base.livelihood.rates, ...(ext.livelihood?.rates || {}) }
+        }
+    };
+}
+
+function assertFiniteResult(result, label) {
+    const numericValues = [
+        result.livelihood.incomeRecogWon,
+        result.livelihood.cashBenefitEst,
+        result.livelihood.housingBenefitEst,
+        result.basicPension.incomeRecogWon,
+        result.basicPension.finalMonthly,
+        result.propertyDeductionOrder.housing.monthlyEq,
+        result.propertyDeductionOrder.general.monthlyEq,
+        result.propertyDeductionOrder.financial.monthlyEq,
+        result.propertyDeductionOrder.remainingDebtUnabsorbed,
+        result.longTermCare.careLimitMonthly,
+        result.taxFreeAccount.taxSavedYearlyWon,
+        result.vouchers.foodVoucherMonthly,
+        result.vouchers.cultureVoucherYearly,
+        result.vouchers.energyVoucherYearly
+    ];
+    for (const v of numericValues) {
+        assert(typeof v === 'number' && Number.isFinite(v), `${label}: 비유한수/NaN 발견 (${v})`);
+    }
+    assert(typeof result.precisionAudit.finalTier === 'string' && result.precisionAudit.finalTier.length > 0, `${label}: finalTier 누락`);
+    assert(result.boundaryHints && result.boundaryHints.livelihood && result.boundaryHints.basicPension, `${label}: boundaryHints 누락`);
+}
+
+function main() {
+    assert(!fs.existsSync(path.join(ROOT, 'config', 'config')), '중첩 폴더 config/config 감지됨');
+
+    const indexJson = readJson('config/index.json');
+    assert(isPlainObject(indexJson.files), 'config/index.json 에 files 매핑 누락');
+
+    const requiredKeys = [
+        'meta',
+        'basicPension',
+        'livelihood',
+        'housingBenefitCapMonthly',
+        'longTermCare',
+        'foodVoucherMonthly',
+        'medianIncome100',
+        'tierRates'
+    ];
+
+    const years = ['2026', '2027'];
+    const configsByYear = {};
+
+    for (const year of years) {
+        const fileName = indexJson.files[year] || `${year}-gosi-1.json`;
+        const rawCfg = readJson(`config/${fileName}`);
+        for (const k of requiredKeys) {
+            assert(k in rawCfg, `${fileName} 필수 키 누락: ${k}`);
+        }
+        configsByYear[year] = buildNormalizedConfig(rawCfg, year);
+        console.log(`[OK] config/${fileName} 정규화 완료`);
+    }
+
+    const presetKeys = Object.keys(PRESETS);
+    assert(presetKeys.length === 3, `프리셋 3종 기대, 실제 ${presetKeys.length}종`);
+
+    for (const year of years) {
+        const cfg = configsByYear[year];
+        for (const key of presetKeys) {
+            const preset = PRESETS[key];
+            const res = calculate(preset, cfg, year);
+            const tag = `${year}/${key}`;
+            assertFiniteResult(res, tag);
+
+            if (key === 'homeless_dementia') {
+                assert(res.propertyDeductionOrder.jeonseDebtOverlapWarning === false, `${tag}: 채무 0인데 전세 중복 경고 발생`);
+            }
+            if (key === 'apt_1000m') {
+                assert(res.precisionAudit.disqualifiers.length >= 3, `${tag}: 탈락 사유 분해 부족`);
+            }
+
+            console.log(
+                `[PASS] ${tag} -> ${res.precisionAudit.finalTier} | 인정액 ${res.livelihood.incomeRecogWon.toLocaleString('ko-KR')}원 | 기초연금 ${res.basicPension.finalMonthly.toLocaleString('ko-KR')}원`
+            );
+        }
+    }
+
+    // 지역 경계 검증 (apt_200m: seoul vs other)
+    const cfg2026 = configsByYear['2026'];
+    const resSeoul = calculate({ ...PRESETS.apt_200m, region: 'seoul' }, cfg2026, '2026');
+    const resOther = calculate({ ...PRESETS.apt_200m, region: 'other' }, cfg2026, '2026');
+    assert(resSeoul.livelihood.incomeRecogWon !== resOther.livelihood.incomeRecogWon, '지역 전환 시 소득인정액 변화 없음');
+    console.log(
+        `[PASS] 지역 경계 검증(2026 apt_200m) -> 서울 ${resSeoul.livelihood.incomeRecogWon.toLocaleString('ko-KR')}원 vs 농어촌 ${resOther.livelihood.incomeRecogWon.toLocaleString('ko-KR')}원`
+    );
+
+    console.log('ALL VERIFICATION CHECKS PASSED.');
+}
+
+main();

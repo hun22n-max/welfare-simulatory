@@ -2,6 +2,7 @@
  * 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈
  * - 기존 기초연금·생계급여·재산 공제 순서(주거 → 일반 → 금융) 유지
  * - 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%·일반/탈락) 및 탈락 사유 분해 추가
+ * - 경계값(턱걸이) 역산 힌트 및 전세 부채 중복 차감 주의 신호 제공
  */
 
 import { DEFAULT_CONFIG } from './config.js';
@@ -19,7 +20,60 @@ export function fmtWon(wonVal) {
     return `${Math.round(Number(wonVal) || 0).toLocaleString('ko-KR')}원`;
 }
 
-export function calculate(input, configInput, year = '2026') {
+function resolveMedianIncome100(config, yearKey, householdSize) {
+    const raw = config?.medianIncome100;
+    if (!raw) return DEFAULT_CONFIG.medianIncome100?.['2026']?.[householdSize] ?? null;
+    if (raw[yearKey] && typeof raw[yearKey] === 'object') {
+        return raw[yearKey][householdSize] ?? raw[yearKey][String(householdSize)] ?? null;
+    }
+    if (raw['2026'] && typeof raw['2026'] === 'object') {
+        return raw['2026'][householdSize] ?? raw['2026'][String(householdSize)] ?? null;
+    }
+    return raw[householdSize] ?? raw[String(householdSize)] ?? null;
+}
+
+function resolveFoodVoucherTable(config, yearKey) {
+    const raw = config?.foodVoucherMonthly;
+    if (!raw) return {};
+    if (raw[yearKey] && typeof raw[yearKey] === 'object') return raw[yearKey];
+    if (raw['2027'] && typeof raw['2027'] === 'object' && yearKey === '2027') return raw['2027'];
+    if (raw['2026'] && typeof raw['2026'] === 'object' && yearKey === '2026') return raw['2026'];
+    return raw;
+}
+
+function buildBoundaryHint({ label, excessWon, rateMonthly, assetDeductionRate = 0.04, fallbackNote }) {
+    if (!Number.isFinite(excessWon)) {
+        return { label, status: 'UNKNOWN', excessWon: null, signal: fallbackNote || '기준값 미확인' };
+    }
+    if (excessWon <= 0) {
+        return {
+            label,
+            status: 'PASS',
+            excessWon: 0,
+            marginWon: Math.abs(Math.round(excessWon)),
+            signal: `${label} 기준 충족 (여유 ${fmtMan(Math.abs(excessWon))})`
+        };
+    }
+
+    const debtHintWon = rateMonthly > 0 ? Math.round(excessWon / rateMonthly) : null;
+    const assetHintWon = assetDeductionRate > 0 ? Math.round((excessWon * 12) / assetDeductionRate) : null;
+    const parts = [`${label} ${fmtMan(excessWon)} 초과`];
+    if (debtHintWon && debtHintWon > 0) parts.push(`인정채무 약 ${fmtMan(debtHintWon)} 반영 필요`);
+    if (assetHintWon && assetHintWon > 0) parts.push(`순자산 환산 약 ${fmtMan(assetHintWon)} 축소 검토`);
+
+    return {
+        label,
+        status: 'OVER',
+        excessWon: Math.round(excessWon),
+        marginWon: 0,
+        debtHintWon,
+        assetHintWon,
+        signal: parts.join(' · ')
+    };
+}
+
+export function calculate(inputData, configInput, year = '2026') {
+    const input = inputData || {};
     const config = configInput || DEFAULT_CONFIG;
     const yearKey = String(year) === '2027' ? '2027' : '2026';
     const bpCfg = config.basicPension?.[yearKey] || config.basicPension?.['2026'] || DEFAULT_CONFIG.basicPension['2026'];
@@ -86,8 +140,11 @@ export function calculate(input, configInput, year = '2026') {
     const lhTotalIncomeRecog = Math.round(earnedOrOtherIncomeWon + totalPropertyIncomeEq);
 
     // 4. 생계급여 기준액 및 역산
-    const lhStandardEntry = lhCfg.standardMonthly?.[householdSize] || { value: null, isEstimated: true };
-    const lhStandardWon = lhStandardEntry.value;
+    const lhStandardEntry =
+        lhCfg.standardMonthly?.[householdSize] ||
+        lhCfg.standardMonthly?.[String(householdSize)] ||
+        { value: null, isEstimated: true };
+    const lhStandardWon = typeof lhStandardEntry.value === 'number' ? lhStandardEntry.value : null;
     const lhEligibleByIncome = lhStandardWon !== null ? lhTotalIncomeRecog <= lhStandardWon : false;
     const lhCashBenefitEst =
         lhStandardWon !== null && lhEligibleByIncome
@@ -115,8 +172,9 @@ export function calculate(input, configInput, year = '2026') {
     let inversionReduction = 0;
 
     if (bpEligible) {
-        if (npMonthlyWon > (bpCfg.npLinkageThresholdEst || 530000)) {
-            npLinkageReduction = Math.round((npMonthlyWon - (bpCfg.npLinkageThresholdEst || 530000)) * 0.25);
+        const linkageThreshold = bpCfg.npLinkageThresholdEst || 530000;
+        if (npMonthlyWon > linkageThreshold) {
+            npLinkageReduction = Math.round((npMonthlyWon - linkageThreshold) * 0.25);
             npLinkageReduction = Math.min(npLinkageReduction, Math.round(bpBaseAmount * 0.5));
         }
         const afterLinkage = Math.max(0, bpBaseAmount - npLinkageReduction);
@@ -137,7 +195,7 @@ export function calculate(input, configInput, year = '2026') {
         : 0;
 
     // 6. 5단계 정밀심사 (생계 32% / 의료 40% / 주거 48% / 의료차상위 50% / 일반·탈락)
-    const m100 = config.medianIncome100?.[yearKey]?.[householdSize] ?? config.medianIncome100?.['2026']?.[householdSize] ?? null;
+    const m100 = resolveMedianIncome100(config, yearKey, householdSize);
     const tierRates = config.tierRates || DEFAULT_CONFIG.tierRates;
     const tierLimits = m100
         ? {
@@ -177,7 +235,38 @@ export function calculate(input, configInput, year = '2026') {
 
     const gapToNearPoor = tierLimits ? Math.max(0, lhTotalIncomeRecog - tierLimits.nearPoor) : null;
 
-    // 7. 주거급여·장기요양·바우처
+    // 7. 경계값(턱걸이) 힌트 & 전세 중복 차감 경고
+    const jeonseDebtOverlapWarning = tenureType === 'JEONSE' && recognizedDebtWon > 0;
+    const boundaryHints = {
+        livelihood: buildBoundaryHint({
+            label: '생계급여 기준선',
+            excessWon: lhStandardWon !== null ? lhTotalIncomeRecog - lhStandardWon : null,
+            rateMonthly: rates.financialMonthly,
+            assetDeductionRate: bpAnnualRate,
+            fallbackNote: '생계급여 기준액 미확인(추정/null)'
+        }),
+        nearPoor: buildBoundaryHint({
+            label: '의료차상위(중위 50%)',
+            excessWon: tierLimits ? lhTotalIncomeRecog - tierLimits.nearPoor : null,
+            rateMonthly: rates.financialMonthly,
+            assetDeductionRate: bpAnnualRate
+        }),
+        basicPension: hasOccupationalPension
+            ? {
+                label: '기초연금 선정기준액',
+                status: 'BLOCKED',
+                excessWon: null,
+                signal: '직역연금 수급으로 기초연금 대상에서 제외'
+            }
+            : buildBoundaryHint({
+                label: '기초연금 선정기준액',
+                excessWon: bpIncomeRecog - bpLimit,
+                rateMonthly: bpAnnualRate / 12,
+                assetDeductionRate: bpAnnualRate
+            })
+    };
+
+    // 8. 주거급여·장기요양·바우처
     const housingCapMonthly = config.housingBenefitCapMonthly?.[region] ?? 238000;
     const housingBenefitEst = eligibleHousing
         ? Math.min(housingCapMonthly, tenureType === 'MONTHLY_RENT' ? monthlyRentWon + Math.round(depositWon * 0.004) : housingCapMonthly)
@@ -187,8 +276,8 @@ export function calculate(input, configInput, year = '2026') {
     const careLimitMonthly = config.longTermCare?.monthlyLimit?.[careGrade] ?? 0;
     const hasDementia = Boolean(input.hasDementia);
 
-    const voucherTable = config.foodVoucherMonthly?.[yearKey] || config.foodVoucherMonthly?.['2027'] || {};
-    const foodVoucherUnit = voucherTable[householdSize] ?? null;
+    const voucherTable = resolveFoodVoucherTable(config, yearKey);
+    const foodVoucherUnit = voucherTable[householdSize] ?? voucherTable[String(householdSize)] ?? null;
     const foodVoucherMonthly =
         input.hasFoodVoucherMember && foodVoucherUnit !== null && (eligibleLivelihood || eligibleMedical)
             ? foodVoucherUnit
@@ -214,14 +303,15 @@ export function calculate(input, configInput, year = '2026') {
             general: { base: generalBaseWon, debtDed: generalDebtDed, net: generalNetWon, monthlyEq: generalMonthlyIncomeEq },
             financial: { base: financialWon, debtDed: financialDebtDed, basicDed: financialBasicDed, net: financialNetWon, monthlyEq: financialMonthlyIncomeEq },
             remainingDebtUnabsorbed: remainingDebt,
-            unrecognizedDebtWon
+            unrecognizedDebtWon,
+            jeonseDebtOverlapWarning
         },
         livelihood: {
-            standardWon,
+            standardWon: lhStandardWon,
             isEstimated: Boolean(lhStandardEntry.isEstimated),
             incomeRecogWon: lhTotalIncomeRecog,
-            eligibleByIncome,
-            cashBenefitEst,
+            eligibleByIncome: lhEligibleByIncome,
+            cashBenefitEst: lhCashBenefitEst,
             housingBenefitEst
         },
         basicPension: {
@@ -253,6 +343,7 @@ export function calculate(input, configInput, year = '2026') {
                 hasMembership: membershipWon > 0
             }
         },
+        boundaryHints,
         longTermCare: {
             careGrade,
             careLimitMonthly,

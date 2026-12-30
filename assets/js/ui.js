@@ -1,6 +1,6 @@
 /**
  * welfare-simulatory/assets/js/ui.js
- * - DOM 렌더링, 5단계 정밀심사 사다리, 탈락 사유 분해, JSON 스냅샷 입출력 모듈
+ * - DOM 렌더링, 5단계 정밀심사 사다리, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
  */
 
 import { fmtMan, fmtWon } from './engine.js';
@@ -153,6 +153,7 @@ export function readInputFromDOM() {
 }
 
 export function applyInputToDOM(preset) {
+    if (!preset || typeof preset !== 'object') return;
     const mapNum = [
         'householdSize',
         'housingEstateMan',
@@ -187,7 +188,10 @@ export function applyInputToDOM(preset) {
         const node = el(key);
         if (node && preset[key] !== undefined) node.checked = Boolean(preset[key]);
     }
-    if (el('region') && preset.region) el('region').value = preset.region;
+    if (el('region') && preset.region) {
+        el('region').value = preset.region;
+        if (el('quickRegionSwitch')) el('quickRegionSwitch').value = preset.region;
+    }
     if (el('tenureType') && preset.tenureType) el('tenureType').value = preset.tenureType;
     syncTenureFields();
 }
@@ -201,6 +205,17 @@ export function syncTenureFields() {
     if (ownBox) ownBox.classList.toggle('hidden', tenure !== 'OWN');
     if (depositBox) depositBox.classList.toggle('hidden', tenure === 'OWN');
     if (rentBox) rentBox.classList.toggle('hidden', tenure !== 'MONTHLY_RENT');
+}
+
+function syncYearButtons(year) {
+    const target = String(year);
+    document.querySelectorAll('[data-year-btn]').forEach((btn) => {
+        const active = String(btn.dataset.yearBtn) === target;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.classList.toggle('is-active', active);
+        btn.classList.toggle('bg-slate-900', active);
+        btn.classList.toggle('text-white', active);
+    });
 }
 
 function renderTierLadder(result) {
@@ -298,16 +313,37 @@ function renderDisqualifiers(result) {
     const listNode = el('disqualifierList');
     if (!listNode) return;
 
-    const list = result.precisionAudit.disqualifiers || [];
-    if (list.length === 0) {
+    const items = [...(result.precisionAudit.disqualifiers || [])];
+    if (result.propertyDeductionOrder?.jeonseDebtOverlapWarning) {
+        items.push('전세 보증금·인정채무 중복 입력 주의(실제 대출/선순위 채권 이중 차감 여부 확인)');
+    }
+
+    if (items.length === 0) {
         listNode.innerHTML = '<li class="text-emerald-700 font-medium">현재 입력 기준 치명적 배제 사유 없음(공식 심사 서류 확인 필요)</li>';
         return;
     }
-    listNode.innerHTML = list.map((item) => `<li class="text-red-700 font-medium">• ${item}</li>`).join('');
+    listNode.innerHTML = items.map((item) => `<li class="text-red-700 font-medium">• ${item}</li>`).join('');
+}
+
+function renderBoundaryHints(result) {
+    const hints = result.boundaryHints;
+    if (!hints) return;
+
+    const lines = [
+        hints.livelihood?.signal,
+        hints.nearPoor?.signal,
+        hints.basicPension?.signal
+    ].filter(Boolean);
+
+    setText('boundaryHintText', lines.join(' | '));
 }
 
 export function renderAll(year, configMeta, result, input) {
-    setText('configStatusBadge', `${year}년 · ${configMeta.fileName} (${configMeta.sourceStatus === 'external' ? '고시연동' : '내장폴백'})`);
+    const meta = configMeta || { fileName: `${year}-gosi-1.json`, sourceStatus: 'fallback' };
+    const statusLabel = meta.sourceStatus === 'external' ? 'JSON' : 'FALLBACK';
+
+    syncYearButtons(year);
+    setText('configStatusBadge', `${year}년 · ${meta.fileName} (${statusLabel})`);
     setText('heroFinalTier', result.precisionAudit.finalTier);
     setText('heroRegionLabel', REGION_LABELS[result.region] || result.region);
     setText('heroTenureLabel', TENURE_LABELS[result.tenureType] || result.tenureType);
@@ -324,6 +360,7 @@ export function renderAll(year, configMeta, result, input) {
 
     renderTierLadder(result);
     renderDisqualifiers(result);
+    renderBoundaryHints(result);
 
     setText('incomeRecogVal', fmtWon(result.livelihood.incomeRecogWon));
     setText('basicPensionVal', `${fmtWon(result.basicPension.finalMonthly)} / 월`);
@@ -339,7 +376,12 @@ export function renderAll(year, configMeta, result, input) {
     setText('unrecognizedDebtVal', fmtWon(result.propertyDeductionOrder.unrecognizedDebtWon));
 
     const snapshot = {
-        meta: { year, fileName: configMeta.fileName, sourceStatus: configMeta.sourceStatus },
+        meta: {
+            year,
+            fileName: meta.fileName,
+            sourceStatus: meta.sourceStatus,
+            computedAt: new Date().toISOString()
+        },
         input,
         output: result
     };
@@ -384,35 +426,42 @@ export function bindEvents({ onYearChange, onPresetSelect, onStateChange, onRese
     el('btnCopyJson')?.addEventListener('click', async () => {
         const text = el('jsonSnapshotBox')?.value || '';
         try {
+            if (!navigator.clipboard?.writeText) throw new Error('clipboard unavailable');
             await navigator.clipboard.writeText(text);
             setText('jsonActionMsg', 'JSON 스냅샷을 클립보드에 복사했습니다.');
         } catch (_e) {
-            setText('jsonActionMsg', '복사 권한이 없어 텍스트 영역에서 직접 복사해 주세요.');
+            setText('jsonActionMsg', '복사 실패: 브라우저 권한을 확인하거나 텍스트 영역에서 직접 복사해 주세요.');
         }
     });
 
     el('btnDownloadJson')?.addEventListener('click', () => {
-        const text = el('jsonSnapshotBox')?.value || '{}';
-        const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'welfare-precision-snapshot.json';
-        a.click();
-        URL.revokeObjectURL(url);
-        setText('jsonActionMsg', 'JSON 파일을 다운로드했습니다.');
+        try {
+            const text = el('jsonSnapshotBox')?.value || '{}';
+            const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'welfare-precision-snapshot.json';
+            a.click();
+            URL.revokeObjectURL(url);
+            setText('jsonActionMsg', 'JSON 파일을 다운로드했습니다.');
+        } catch (_e) {
+            setText('jsonActionMsg', '다운로드 실패: 브라우저 파일 저장 권한을 확인해 주세요.');
+        }
     });
 
     el('btnRestoreJson')?.addEventListener('click', () => {
         try {
             const parsed = JSON.parse(el('jsonSnapshotBox')?.value || '{}');
-            if (parsed.input) {
-                applyInputToDOM(parsed.input);
-                onStateChange();
-                setText('jsonActionMsg', 'JSON 스냅샷 입력값을 복원했습니다.');
+            if (!parsed || typeof parsed !== 'object' || !parsed.input || typeof parsed.input !== 'object') {
+                setText('jsonActionMsg', '복원 실패: 스냅샷에 유효한 input 객체가 없습니다.');
+                return;
             }
+            applyInputToDOM(parsed.input);
+            onStateChange();
+            setText('jsonActionMsg', 'JSON 스냅샷 입력값을 복원했습니다.');
         } catch (_e) {
-            setText('jsonActionMsg', 'JSON 형식이 올바르지 않습니다.');
+            setText('jsonActionMsg', '복원 실패: JSON 형식이 올바르지 않습니다.');
         }
     });
 }

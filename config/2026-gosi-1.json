@@ -1,6 +1,6 @@
 {
   "meta": {
-    "schemaVersion": "dto-v2.1",
+    "schemaVersion": "dto-v2.2",
     "configVersion": "2026-gosi-1",
     "year": "2026",
     "effectiveDate": "2026-12-29",
@@ -17,28 +17,32 @@
       "housingBenefitCapMonthly": "confirmed",
       "longTermCareLimits": "confirmed",
       "foodVoucher1To5": "confirmed",
-      "foodVoucher6To10": "null"
+      "foodVoucher6To10": "null",
+      "medianIncome100": "confirmed",
+      "tierRates": "confirmed"
     }
   },
   "basicPension": {
-    "singleLimit": 2470000,
-    "coupleLimit": 3952000,
-    "singleMaxMonthly": 349700,
-    "coupleReductionRate": 0.20,
-    "coupleMaxMonthly": 559520,
-    "npLinkageThresholdEst": 530000,
-    "basicPropertyDeduction": {
-      "seoul": 135000000,
-      "gyeonggi": 135000000,
-      "metro": 135000000,
-      "other": 85000000
-    },
-    "financialDeduction": 20000000,
-    "annualConversionRate": 0.04
+    "2026": {
+      "singleLimit": 2470000,
+      "coupleLimit": 3952000,
+      "singleMaxMonthly": 349700,
+      "coupleReductionRate": 0.20,
+      "coupleMaxMonthly": 559520,
+      "npLinkageThresholdEst": 530000,
+      "basicPropertyDeduction": {
+        "seoul": 135000000,
+        "gyeonggi": 135000000,
+        "metro": 135000000,
+        "other": 85000000
+      },
+      "financialDeduction": 20000000,
+      "annualConversionRate": 0.04
+    }
   },
   "livelihood": {
     "standardMonthly": {
-      "1": { "value": 820000, "isEstimated": true },
+      "1": { "value": 820556, "isEstimated": true },
       "2": { "value": 1343773, "isEstimated": false },
       "3": { "value": null, "isEstimated": true },
       "4": { "value": null, "isEstimated": true },
@@ -81,16 +85,18 @@
     "bonusAgeYearly": 160000
   },
   "foodVoucherMonthly": {
-    "1": 40000,
-    "2": 65000,
-    "3": 83000,
-    "4": 100000,
-    "5": 116000,
-    "6": null,
-    "7": null,
-    "8": null,
-    "9": null,
-    "10": null
+    "2026": {
+      "1": 40000,
+      "2": 65000,
+      "3": 83000,
+      "4": 100000,
+      "5": 116000,
+      "6": null,
+      "7": null,
+      "8": null,
+      "9": null,
+      "10": null
+    }
   },
   "foodVoucherNote": "잔액 10% 이상 시 전액 소멸(6~10인 미확인)",
   "energyVoucherYearly": {
@@ -106,16 +112,18 @@
   },
   "luxuryCarThresholdWon": 40000000,
   "medianIncome100": {
-    "1": 2564238,
-    "2": 4199292,
-    "3": 5359036,
-    "4": 6494738,
-    "5": 7556719,
-    "6": 8555952,
-    "7": 9515150,
-    "8": 10474348,
-    "9": 11433546,
-    "10": 12392744
+    "2026": {
+      "1": 2564238,
+      "2": 4199292,
+      "3": 5359036,
+      "4": 6494738,
+      "5": 7556719,
+      "6": 8555952,
+      "7": 9515150,
+      "8": 10474348,
+      "9": 11433546,
+      "10": 12392744
+    }
   },
   "tierRates": {
     "livelihood": 0.32,

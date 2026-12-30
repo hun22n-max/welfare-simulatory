@@ -49,7 +49,14 @@ jobs:
               print('ERROR: No JSON files found under config/.', file=sys.stderr)
               sys.exit(1)
 
-          required_top_keys = {'meta', 'livelihood', 'housingBenefitCapMonthly', 'longTermCare', 'foodVoucherMonthly'}
+          required_top_keys = {
+              'meta',
+              'basicPension',
+              'livelihood',
+              'housingBenefitCapMonthly',
+              'longTermCare',
+              'foodVoucherMonthly',
+          }
           index_path = config_dir / 'index.json'
           if not index_path.exists():
               print('ERROR: config/index.json is missing.', file=sys.stderr)
@@ -69,6 +76,19 @@ jobs:
               print(f'OK: {path}')
           PY
 
+      - name: Set up Node.js and check JS module syntax
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Syntax check ES modules
+        run: |
+          if [ -d assets/js ]; then
+            for f in assets/js/*.js; do
+              [ -e "$f" ] && node --check "$f" && echo "OK: $f"
+            done
+          fi
+
   deploy:
     needs: validate-json
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -84,7 +104,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site
-          cp index.html LICENSE README.md _site/ 2>/dev/null || true
+          cp index.html LICENSE README.md .nojekyll _site/ 2>/dev/null || true
           cp -r config _site/config
           [ -d assets ] && cp -r assets _site/assets || true
           [ -d docs ] && cp -r docs _site/docs || true

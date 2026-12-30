@@ -1,8 +1,38 @@
 /**
  * 2026~2027 노후·기초복지 통합 시뮬레이터 설정 모듈
- * - 내장 폴백(DEFAULT_CONFIG) + 외부 config/*.json 병합
- * - 할루시에이션 제로: 미확인/추정 값은 명시적 플래그로 관리
+ * - 내장 폴백(DEFAULT_CONFIG) + 외부 config/*.json 병합 및 연도별 스키마 정규화
+ * - Fail-Closed: 필수 키 누락·파싱 실패 시 내장 폴백으로 전환
  */
+
+const BASE_MEDIAN_INCOME_100 = {
+    1: 2564238,
+    2: 4199292,
+    3: 5359036,
+    4: 6494738,
+    5: 7556719,
+    6: 8555952,
+    7: 9515150,
+    8: 10474348,
+    9: 11433546,
+    10: 12392744
+};
+
+const BASE_BASIC_PENSION_2026 = {
+    singleLimit: 2470000,
+    coupleLimit: 3952000,
+    singleMaxMonthly: 349700,
+    coupleReductionRate: 0.20,
+    coupleMaxMonthly: 559520,
+    npLinkageThresholdEst: 530000,
+    basicPropertyDeduction: {
+        seoul: 135000000,
+        gyeonggi: 135000000,
+        metro: 135000000,
+        other: 85000000
+    },
+    financialDeduction: 20000000,
+    annualConversionRate: 0.04
+};
 
 export const DEFAULT_CONFIG = {
     meta: {
@@ -14,30 +44,8 @@ export const DEFAULT_CONFIG = {
             '본 결과는 참고용 모의계산이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시 및 조사 결과에 따릅니다.'
     },
     medianIncome100: {
-        2026: {
-            1: 2564238,
-            2: 4199292,
-            3: 5359036,
-            4: 6494738,
-            5: 7556719,
-            6: 8555952,
-            7: 9515150,
-            8: 10474348,
-            9: 11433546,
-            10: 12392744
-        },
-        2027: {
-            1: 2564238,
-            2: 4199292,
-            3: 5359036,
-            4: 6494738,
-            5: 7556719,
-            6: 8555952,
-            7: 9515150,
-            8: 10474348,
-            9: 11433546,
-            10: 12392744
-        }
+        2026: { ...BASE_MEDIAN_INCOME_100 },
+        2027: { ...BASE_MEDIAN_INCOME_100 }
     },
     tierRates: {
         livelihood: 0.32, // 생계급여 32%
@@ -46,22 +54,8 @@ export const DEFAULT_CONFIG = {
         nearPoor: 0.50    // 의료차상위(본인부담경감대상자) 50%
     },
     basicPension: {
-        2026: {
-            singleLimit: 2470000,
-            coupleLimit: 3952000,
-            singleMaxMonthly: 349700,
-            coupleReductionRate: 0.20,
-            coupleMaxMonthly: 559520,
-            npLinkageThresholdEst: 530000,
-            basicPropertyDeduction: {
-                seoul: 135000000,
-                gyeonggi: 135000000,
-                metro: 135000000,
-                other: 85000000
-            },
-            financialDeduction: 20000000,
-            annualConversionRate: 0.04
-        }
+        2026: { ...BASE_BASIC_PENSION_2026 },
+        2027: { ...BASE_BASIC_PENSION_2026, isEstimated: true, fallbackYear: 2026 }
     },
     livelihood: {
         standardMonthly: {
@@ -125,27 +119,112 @@ export const DEFAULT_CONFIG = {
     luxuryCarThresholdWon: 40000000
 };
 
-function mergeConfig(base, ext) {
+function isPlainObject(val) {
+    return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function validateRequiredKeys(cfg) {
+    if (!isPlainObject(cfg)) throw new Error('설정 객체가 올바르지 않습니다.');
+    for (const key of ['meta', 'basicPension', 'livelihood', 'housingBenefitCapMonthly']) {
+        if (!isPlainObject(cfg[key])) {
+            throw new Error(`필수 설정 키 누락: ${key}`);
+        }
+    }
+}
+
+function normalizeYearMap(raw, fallbackByYear, yearKey) {
+    const out = {
+        2026: { ...(fallbackByYear['2026'] || {}) },
+        2027: { ...(fallbackByYear['2027'] || fallbackByYear['2026'] || {}) }
+    };
+    if (!isPlainObject(raw)) return out;
+
+    const hasYearBuckets = isPlainObject(raw['2026']) || isPlainObject(raw['2027']);
+    if (hasYearBuckets) {
+        if (isPlainObject(raw['2026'])) out['2026'] = { ...out['2026'], ...raw['2026'] };
+        if (isPlainObject(raw['2027'])) out['2027'] = { ...out['2027'], ...raw['2027'] };
+    } else {
+        out[yearKey] = { ...out[yearKey], ...raw };
+    }
+    return out;
+}
+
+function normalizeBasicPension(raw, baseBp, yearKey) {
+    const bp2026Base = baseBp['2026'] || BASE_BASIC_PENSION_2026;
+    const bp2027Base = baseBp['2027'] || { ...bp2026Base, isEstimated: true, fallbackYear: 2026 };
+    const out = {
+        2026: structuredClone(bp2026Base),
+        2027: structuredClone(bp2027Base)
+    };
+    if (!isPlainObject(raw)) return out;
+
+    const hasYearBuckets = isPlainObject(raw['2026']) || isPlainObject(raw['2027']);
+    if (hasYearBuckets) {
+        if (isPlainObject(raw['2026'])) {
+            out['2026'] = {
+                ...out['2026'],
+                ...raw['2026'],
+                basicPropertyDeduction: { ...out['2026'].basicPropertyDeduction, ...(raw['2026'].basicPropertyDeduction || {}) }
+            };
+        }
+        if (isPlainObject(raw['2027'])) {
+            out['2027'] = {
+                ...out['2027'],
+                ...raw['2027'],
+                basicPropertyDeduction: { ...out['2027'].basicPropertyDeduction, ...(raw['2027'].basicPropertyDeduction || {}) }
+            };
+        }
+    } else {
+        out[yearKey] = {
+            ...out[yearKey],
+            ...raw,
+            basicPropertyDeduction: { ...out[yearKey].basicPropertyDeduction, ...(raw.basicPropertyDeduction || {}) }
+        };
+    }
+    return out;
+}
+
+function mergeConfig(base, ext, yearKey) {
     const cloned = structuredClone(base);
-    if (!ext || typeof ext !== 'object') return cloned;
-    return {
+    if (!isPlainObject(ext)) return cloned;
+
+    const merged = {
         ...cloned,
         ...ext,
         meta: { ...cloned.meta, ...(ext.meta || {}) },
         tierRates: { ...cloned.tierRates, ...(ext.tierRates || {}) },
-        medianIncome100: {
-            ...cloned.medianIncome100,
-            ...(ext.medianIncome100 || {})
+        basicPension: normalizeBasicPension(ext.basicPension, cloned.basicPension, yearKey),
+        medianIncome100: normalizeYearMap(ext.medianIncome100, cloned.medianIncome100, yearKey),
+        foodVoucherMonthly: normalizeYearMap(ext.foodVoucherMonthly, cloned.foodVoucherMonthly, yearKey),
+        housingBenefitCapMonthly: { ...cloned.housingBenefitCapMonthly, ...(ext.housingBenefitCapMonthly || {}) },
+        longTermCare: {
+            ...cloned.longTermCare,
+            ...(ext.longTermCare || {}),
+            monthlyLimit: { ...cloned.longTermCare.monthlyLimit, ...(ext.longTermCare?.monthlyLimit || {}) }
         },
+        cultureVoucher: { ...cloned.cultureVoucher, ...(ext.cultureVoucher || {}) },
+        energyVoucherYearly: { ...cloned.energyVoucherYearly, ...(ext.energyVoucherYearly || {}) },
+        taxFreeAccount: { ...cloned.taxFreeAccount, ...(ext.taxFreeAccount || {}) },
         livelihood: {
             ...cloned.livelihood,
             ...(ext.livelihood || {}),
+            standardMonthly: {
+                ...cloned.livelihood.standardMonthly,
+                ...(ext.livelihood?.standardMonthly || {})
+            },
+            basicPropertyDeduction: {
+                ...cloned.livelihood.basicPropertyDeduction,
+                ...(ext.livelihood?.basicPropertyDeduction || {})
+            },
             rates: {
                 ...cloned.livelihood.rates,
                 ...(ext.livelihood?.rates || {})
             }
         }
     };
+
+    validateRequiredKeys(merged);
+    return merged;
 }
 
 /**
@@ -154,19 +233,20 @@ function mergeConfig(base, ext) {
  * @returns {Promise<{ config: object, sourceStatus: 'external' | 'fallback', fileName: string }>}
  */
 export async function loadYearConfig(year) {
-    const fallbackFile = `${year}-gosi-1.json`;
+    const yearKey = String(year) === '2027' ? '2027' : '2026';
+    const fallbackFile = `${yearKey}-gosi-1.json`;
     try {
         const indexRes = await fetch('./config/index.json', { cache: 'no-store' });
         if (!indexRes.ok) throw new Error('index.json 로드 실패');
         const manifest = await indexRes.json();
-        const fileName = manifest?.files?.[year] || fallbackFile;
+        const fileName = manifest?.files?.[yearKey] || fallbackFile;
 
         const cfgRes = await fetch(`./config/${fileName}`, { cache: 'no-store' });
         if (!cfgRes.ok) throw new Error(`${fileName} 로드 실패`);
         const externalCfg = await cfgRes.json();
 
         return {
-            config: mergeConfig(DEFAULT_CONFIG, externalCfg),
+            config: mergeConfig(DEFAULT_CONFIG, externalCfg, yearKey),
             sourceStatus: 'external',
             fileName
         };
