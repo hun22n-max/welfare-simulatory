@@ -1,7 +1,8 @@
 /**
  * welfare-simulatory/assets/js/ui.js
  * - DOM 렌더링, 5단계 정밀심사 사다리, 1·2종 추정 배지, 탈락 사유 분해, 경계값 힌트, JSON 스냅샷 입출력 모듈
- * - 주택연금(역모기지) 간이 모의 입·출력 및 우대형 검토 표기 연동
+ * - 주택연금(역모기지) 간이 모의 입·출력 및 우대형 검토 표기 연동(공시지가 단일화)
+ * - 생계급여 기초연금 차감 후 실제 금액(cashBenefitNetEst) 및 보장총액 보조 표기 반영
  */
 
 import { fmtMan, fmtWon } from './engine.js';
@@ -27,7 +28,6 @@ export const PRESETS = {
         region: 'other',
         tenureType: 'JEONSE',
         housingEstateMan: 0,
-        housingMarketPriceMan: 0,
         youngestAge: 65,
         generalEstateMan: 0,
         depositMan: 8000,
@@ -58,7 +58,6 @@ export const PRESETS = {
         region: 'seoul',
         tenureType: 'OWN',
         housingEstateMan: 20000,
-        housingMarketPriceMan: 0,
         youngestAge: 65,
         generalEstateMan: 0,
         depositMan: 0,
@@ -89,7 +88,6 @@ export const PRESETS = {
         region: 'seoul',
         tenureType: 'OWN',
         housingEstateMan: 100000,
-        housingMarketPriceMan: 0,
         youngestAge: 65,
         generalEstateMan: 3000,
         depositMan: 0,
@@ -143,7 +141,6 @@ export function readInputFromDOM() {
         region: el('region')?.value || 'seoul',
         tenureType: el('tenureType')?.value || 'OWN',
         housingEstateMan: numVal('housingEstateMan', 0),
-        housingMarketPriceMan: numVal('housingMarketPriceMan', 0),
         youngestAge: numVal('youngestAge', 65),
         generalEstateMan: numVal('generalEstateMan', 0),
         depositMan: numVal('depositMan', 0),
@@ -174,7 +171,6 @@ export function applyInputToDOM(preset) {
     const mapNum = [
         'householdSize',
         'housingEstateMan',
-        'housingMarketPriceMan',
         'youngestAge',
         'generalEstateMan',
         'depositMan',
@@ -424,7 +420,16 @@ export function renderAll(year, configMeta, result, input) {
         setText('housingPensionVal', `${fmtWon(hp.estMonthly)} / 월${prefBadge}`);
     }
 
-    setText('livelihoodCashVal', `${fmtWon(lh.cashBenefitEst)} / 월`);
+    const netCash = lh.cashBenefitNetEst ?? lh.cashBenefitEst ?? 0;
+    const deducted = lh.bpDeductedWon ?? 0;
+    setText('livelihoodCashVal', `${fmtWon(netCash)} / 월`);
+    setText(
+        'livelihoodCashSub',
+        deducted > 0
+            ? `보장총액 ${fmtWon(lh.cashBenefitEst)} − 기초연금 ${fmtWon(deducted)}`
+            : `보장총액 ${fmtWon(lh.cashBenefitEst)}`
+    );
+
     setText('careLimitVal', `${fmtWon(ltc.careLimitMonthly)} / 월`);
     setText('taxSavedVal', `${fmtWon(tax.taxSavedYearlyWon)} / 연`);
 

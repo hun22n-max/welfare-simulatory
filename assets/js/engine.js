@@ -5,7 +5,8 @@
  * - 1·2단계 공통 의료급여 1종/2종 사전 추정(medicalTypeEst) 추가
  * - 경계값(턱걸이) 역산 힌트 및 전세 부채 중복 차감 주의 신호 제공
  * - 주거급여 모의(housingBenefitEst) 공시지가·임대·부채·가구원 수·연도 연동 보완
- * - 주택연금(역모기지) 간이 모의(estimateHousingPensionMonthly) 및 우대형 검토 플래그 추가
+ * - 주택연금(역모기지) 간이 모의(estimateHousingPensionMonthly, housingEstateWon 재사용) 및 우대형 검토 플래그 추가
+ * - 생계급여 기초연금 차감 반영(cashBenefitNetEst, bpDeductedWon)
  */
 
 import { DEFAULT_CONFIG } from './config.js';
@@ -27,7 +28,7 @@ export function fmtWon(wonVal) {
  * 주택연금(역모기지) 대략적 월 수령액 근사 계산
  * - 실제 HF 공사와 동일한 정밀 계리식이 아닌, 연령대별 1억 원당 단가 보간 근사치
  * - 성별 구분 및 1/2인 가구원 수 분기 없음 (가입 대상자 중 연소자 만 나이 기준)
- * @param {number} marketPriceWon 주택 시가(원)
+ * @param {number} marketPriceWon 주택 기준가(원, 공시지가 재사용)
  * @param {number} minAge 부부 중 연소자 나이 (만 나이)
  */
 export function estimateHousingPensionMonthly(marketPriceWon, minAge) {
@@ -396,11 +397,13 @@ export function calculate(inputData, configInput, year = '2026') {
         ? Math.max(0, bpBaseAmount - npLinkageReduction - inversionReduction)
         : 0;
 
-    // 5-1. 주택연금(역모기지) 간이 모의 (자가 OWN 전용, 기존 bpEligible · housingEstateWon 재사용)
+    // 5-1. 생계급여 기초연금 차감 반영 (실제 생계급여 현금 추정)
+    const bpDeductedWon = bpEligible ? bpFinalMonthly : 0;
+    const lhCashBenefitNetEst = Math.max(0, lhCashBenefitEst - bpDeductedWon);
+
+    // 5-2. 주택연금(역모기지) 간이 모의 (자가 OWN 전용 · 기존 housingEstateWon 재사용)
     const youngestAge = Math.max(55, Math.min(90, Number(input.youngestAge) || 65));
-    const marketPriceWon = tenureType === 'OWN'
-        ? (won(input.housingMarketPriceMan) || housingEstateWon)
-        : 0;
+    const marketPriceWon = tenureType === 'OWN' ? housingEstateWon : 0;
     const housingPensionEstMonthly = tenureType === 'OWN'
         ? estimateHousingPensionMonthly(marketPriceWon, youngestAge)
         : 0;
@@ -551,6 +554,8 @@ export function calculate(inputData, configInput, year = '2026') {
             incomeRecogWon: lhTotalIncomeRecog,
             eligibleByIncome: lhEligibleByIncome,
             cashBenefitEst: lhCashBenefitEst,
+            cashBenefitNetEst: lhCashBenefitNetEst,
+            bpDeductedWon,
             housingBenefitEst,
             housingTrack,
             housingSelfShareEst
