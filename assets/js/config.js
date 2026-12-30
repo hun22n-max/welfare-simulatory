@@ -4,11 +4,24 @@
  * - Fail-Closed: 필수 키 누락·파싱 실패 시 내장 폴백으로 전환
  */
 
-const BASE_MEDIAN_INCOME_100 = {
+const BASE_MEDIAN_INCOME_100_2026 = {
     1: 2564238,
     2: 4199292,
     3: 5359036,
     4: 6494738,
+    5: 7556719,
+    6: 8555952,
+    7: 9515150,
+    8: 10474348,
+    9: 11433546,
+    10: 12392744
+};
+
+const BASE_MEDIAN_INCOME_100_2027 = {
+    1: 2736042,
+    2: 4480645,
+    3: 5718091,
+    4: 6929885,
     5: 7556719,
     6: 8555952,
     7: 9515150,
@@ -34,14 +47,18 @@ const BASE_BASIC_PENSION_2026 = {
     annualConversionRate: 0.04
 };
 
-function buildEstimatedLivelihoodStandard(rate = 0.32) {
+function buildLivelihoodStandard(medianTable, confirmed2PersonWon, rate = 0.32, confirmedMap = {}) {
     const table = {};
     for (let size = 1; size <= 10; size += 1) {
-        if (size === 2) {
-            table[size] = { value: 1343773, isEstimated: false };
+        if (confirmedMap[size] !== undefined) {
+            table[size] = { value: confirmedMap[size], isEstimated: false };
             continue;
         }
-        const m100 = BASE_MEDIAN_INCOME_100[size];
+        if (size === 2 && confirmed2PersonWon) {
+            table[size] = { value: confirmed2PersonWon, isEstimated: false };
+            continue;
+        }
+        const m100 = medianTable[size];
         table[size] = {
             value: typeof m100 === 'number' ? Math.round(m100 * rate) : null,
             isEstimated: true
@@ -50,7 +67,18 @@ function buildEstimatedLivelihoodStandard(rate = 0.32) {
     return table;
 }
 
-const BASE_LIVELIHOOD_STANDARD = buildEstimatedLivelihoodStandard(0.32);
+const BASE_LIVELIHOOD_STANDARD_2026 = buildLivelihoodStandard(
+    BASE_MEDIAN_INCOME_100_2026,
+    1343773,
+    0.32
+);
+
+const BASE_LIVELIHOOD_STANDARD_2027 = buildLivelihoodStandard(
+    BASE_MEDIAN_INCOME_100_2027,
+    null,
+    0.32,
+    { 1: 875533, 2: 1433806, 3: 1829789, 4: 2217563 }
+);
 
 export const DEFAULT_CONFIG = {
     meta: {
@@ -62,8 +90,8 @@ export const DEFAULT_CONFIG = {
             '본 결과는 참고용 모의계산이며 법적 효력이 없습니다. 최종 수급 여부 및 금액은 보건복지부·국민건강보험공단·지자체(복지로) 최신 고시 및 조사 결과에 따릅니다.'
     },
     medianIncome100: {
-        2026: { ...BASE_MEDIAN_INCOME_100 },
-        2027: { ...BASE_MEDIAN_INCOME_100 }
+        2026: { ...BASE_MEDIAN_INCOME_100_2026 },
+        2027: { ...BASE_MEDIAN_INCOME_100_2027 }
     },
     tierRates: {
         livelihood: 0.32, // 생계급여 32%
@@ -76,10 +104,10 @@ export const DEFAULT_CONFIG = {
         2027: { ...BASE_BASIC_PENSION_2026, isEstimated: true, fallbackYear: 2026 }
     },
     livelihood: {
-        standardMonthly: structuredClone(BASE_LIVELIHOOD_STANDARD),
+        standardMonthly: structuredClone(BASE_LIVELIHOOD_STANDARD_2026),
         standardMonthlyByYear: {
-            2026: structuredClone(BASE_LIVELIHOOD_STANDARD),
-            2027: structuredClone(BASE_LIVELIHOOD_STANDARD)
+            2026: structuredClone(BASE_LIVELIHOOD_STANDARD_2026),
+            2027: structuredClone(BASE_LIVELIHOOD_STANDARD_2027)
         },
         basicPropertyDeduction: {
             seoul: 99000000,
@@ -275,8 +303,14 @@ export async function loadYearConfig(year) {
             fileName
         };
     } catch (_err) {
+        const fallbackCfg = structuredClone(DEFAULT_CONFIG);
+        if (fallbackCfg.livelihood?.standardMonthlyByYear?.[yearKey]) {
+            fallbackCfg.livelihood.standardMonthly = structuredClone(
+                fallbackCfg.livelihood.standardMonthlyByYear[yearKey]
+            );
+        }
         return {
-            config: structuredClone(DEFAULT_CONFIG),
+            config: fallbackCfg,
             sourceStatus: 'fallback',
             fileName: fallbackFile
         };
