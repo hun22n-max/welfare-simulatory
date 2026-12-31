@@ -1,7 +1,8 @@
 /**
- * 2026~2027 노후·기초복지 통합 시뮬레이터 설정 모듈 (v2.3)
+ * 2026~2027 노후·기초복지 통합 시뮬레이터 설정 모듈 (v2.4)
  * - 내장 폴백(DEFAULT_CONFIG) + 외부 config/*.json 병합 및 연도별 스키마 정규화
  * - 보훈급여(월남참전·국가유공자) 연도별 상수(localExemptLimit, compBaseDeduction) 정규화·병합
+ * - livingReserveDeduction·rates 단위/범위 Fail-Closed 보강
  * - Fail-Closed: 필수 키 누락·파싱 실패 시 내장 폴백으로 전환
  */
 
@@ -96,7 +97,7 @@ const BASE_LIVELIHOOD_STANDARD_2027 = buildLivelihoodStandard(
 
 export const DEFAULT_CONFIG = {
     meta: {
-        configVersion: '2026-2027-v2.3',
+        configVersion: '2026-2027-v2.4',
         effectiveDate: '2026-12-31',
         sourceNote:
             '확인된 2026~2027년 고시/설명 기준 기반. 5단계 정밀심사(생계 32%·의료 40%·주거 48%·의료차상위 50%), 보훈급여 3종 분리 반영 및 미확인/추정 항목은 별도 배지로 표기.',
@@ -175,6 +176,17 @@ export const DEFAULT_CONFIG = {
 
 function isPlainObject(val) {
     return Boolean(val) && typeof val === 'object' && !Array.isArray(val);
+}
+
+function sanitizePositiveRate(val, fallback) {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 && n <= 2 ? n : fallback;
+}
+
+function sanitizeLivingReserveWon(val, fallback = 5000000) {
+    const n = Number(val);
+    // 원 단위 기준 방어 (만원 단위 오기입 500 등 차단)
+    return Number.isFinite(n) && n >= 10000 ? n : fallback;
 }
 
 function validateRequiredKeys(cfg) {
@@ -274,6 +286,11 @@ function mergeConfig(base, ext, yearKey) {
         ? ext.veteranBenefit
         : (isPlainObject(ext.veteranBenefits) ? ext.veteranBenefits : null);
 
+    const rawRates = {
+        ...cloned.livelihood.rates,
+        ...(extLh.rates || {})
+    };
+
     const merged = {
         ...cloned,
         ...ext,
@@ -295,6 +312,10 @@ function mergeConfig(base, ext, yearKey) {
         livelihood: {
             ...cloned.livelihood,
             ...extLh,
+            livingReserveDeduction: sanitizeLivingReserveWon(
+                extLh.livingReserveDeduction,
+                cloned.livelihood.livingReserveDeduction
+            ),
             standardMonthlyByYear: mergedStdByYear,
             standardMonthly: {
                 ...(mergedStdByYear[yearKey] || cloned.livelihood.standardMonthly),
@@ -307,8 +328,10 @@ function mergeConfig(base, ext, yearKey) {
                 ...(extLh.basicPropertyDeduction || {})
             },
             rates: {
-                ...cloned.livelihood.rates,
-                ...(extLh.rates || {})
+                housingMonthly: sanitizePositiveRate(rawRates.housingMonthly, 0.0104),
+                generalMonthly: sanitizePositiveRate(rawRates.generalMonthly, 0.0417),
+                financialMonthly: sanitizePositiveRate(rawRates.financialMonthly, 0.0626),
+                depositReflectRate: sanitizePositiveRate(rawRates.depositReflectRate, 0.95)
             }
         }
     };

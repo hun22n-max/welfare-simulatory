@@ -1,6 +1,7 @@
 /**
- * 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈 (v2.3)
+ * 2026~2027 노후·기초복지 통합 시뮬레이터 계산 엔진 모듈 (v2.4)
  * - 기존 기초연금·생계급여·재산 공제 순서(주거 → 일반 → 금융) 유지
+ * - 금융재산 공제·단위 정합성 가드(파싱/환산율 폴백/적용률 감사) 보강
  * - 보훈급여(월남참전·국가유공자) 3종 분리 반영 추가:
  *   1) veteran_national_allowance (국비 참전명예수당): 전액 제외(0원 반영)
  *   2) veteran_local_allowance (지자체 참전수당): 연도별 제외 상한(localExemptLimit) 초과분만 반영
@@ -15,17 +16,28 @@
 
 import { DEFAULT_CONFIG } from './config.js';
 
+function parseFiniteNumber(val, fallback = 0) {
+    if (typeof val === 'number') return Number.isFinite(val) ? val : fallback;
+    if (typeof val === 'string') {
+        const cleaned = val.replace(/,/g, '').trim();
+        if (!cleaned) return fallback;
+        const parsed = Number(cleaned);
+        return Number.isFinite(parsed) ? parsed : fallback;
+    }
+    return fallback;
+}
+
 export function won(man) {
-    return (Number(man) || 0) * 10000;
+    return parseFiniteNumber(man, 0) * 10000;
 }
 
 export function fmtMan(wonVal) {
-    const man = Math.round((Number(wonVal) || 0) / 10000);
+    const man = Math.round(parseFiniteNumber(wonVal, 0) / 10000);
     return `${man.toLocaleString('ko-KR')}만 원`;
 }
 
 export function fmtWon(wonVal) {
-    return `${Math.round(Number(wonVal) || 0).toLocaleString('ko-KR')}원`;
+    return `${Math.round(parseFiniteNumber(wonVal, 0)).toLocaleString('ko-KR')}원`;
 }
 
 /**
@@ -36,8 +48,8 @@ export function fmtWon(wonVal) {
  * @param {number} minAge 부부 중 연소자 나이 (만 나이)
  */
 export function estimateHousingPensionMonthly(marketPriceWon, minAge) {
-    const price = Number(marketPriceWon) || 0;
-    const age = Math.max(55, Math.min(90, Number(minAge) || 65));
+    const price = parseFiniteNumber(marketPriceWon, 0);
+    const age = Math.max(55, Math.min(90, parseFiniteNumber(minAge, 65)));
     if (price <= 0) return 0;
 
     // 1억 원당 월지급금(원) 기준 테이블 (일반·종신정액형 근사)
@@ -184,6 +196,10 @@ function resolveLivelihoodYearConfig(config, yearKey) {
         ...base,
         ...cfg,
         rates: {
+            housingMonthly: 0.0104,
+            generalMonthly: 0.0417,
+            financialMonthly: 0.0626,
+            depositReflectRate: 0.95,
             ...(base.rates || {}),
             ...(cfg.rates || {})
         },
@@ -210,8 +226,8 @@ function resolveVeteranBenefitYearConfig(config, yearKey) {
     const compBaseDeductionRaw = yearNode.compBaseDeduction ?? flatNode.compBaseDeduction ?? fallback.compBaseDeduction;
 
     return {
-        localExemptLimit: Math.max(0, Number(localExemptLimitRaw) || 0),
-        compBaseDeduction: Math.max(0, Number(compBaseDeductionRaw) || 0),
+        localExemptLimit: Math.max(0, parseFiniteNumber(localExemptLimitRaw, 0)),
+        compBaseDeduction: Math.max(0, parseFiniteNumber(compBaseDeductionRaw, 0)),
         isEstimated: Boolean(yearNode.isEstimated ?? flatNode.isEstimated ?? fallback.isEstimated)
     };
 }
@@ -254,25 +270,25 @@ export function calculate(inputData, configInput, year = '2026') {
     const bpCfg = resolveBasicPensionYearConfig(config, yearKey);
     const lhCfg = resolveLivelihoodYearConfig(config, yearKey);
     const vetCfg = resolveVeteranBenefitYearConfig(config, yearKey);
-    const rates = lhCfg.rates || DEFAULT_CONFIG.livelihood.rates;
+    const rates = lhCfg.rates;
 
-    const householdSize = Math.max(1, Math.min(10, Number(input.householdSize) || 2));
+    const householdSize = Math.max(1, Math.min(10, parseFiniteNumber(input.householdSize, 2)));
     const isCouple = Boolean(input.isCouple);
     const region = input.region || 'seoul';
     const tenureType = input.tenureType || 'OWN';
 
     // 1. 공시지가·보증금·금융재산·부채 원화 변환 (기존 변수·의미 유지)
-    const housingEstateWon = tenureType === 'OWN' ? won(input.housingEstateMan) : 0;
-    const generalEstateWon = won(input.generalEstateMan);
-    const depositWon = tenureType !== 'OWN' ? won(input.depositMan) : 0;
-    const monthlyRentWon = tenureType === 'MONTHLY_RENT' ? won(input.monthlyRentMan) : 0;
-    const financialWon = won(input.financialMan);
-    const membershipWon = won(input.membershipMan);
-    const recognizedDebtWon = won(input.recognizedDebtMan);
-    const unrecognizedDebtWon = won(input.unrecognizedDebtMan);
+    const housingEstateWon = tenureType === 'OWN' ? Math.max(0, won(input.housingEstateMan)) : 0;
+    const generalEstateWon = Math.max(0, won(input.generalEstateMan));
+    const depositWon = tenureType !== 'OWN' ? Math.max(0, won(input.depositMan)) : 0;
+    const monthlyRentWon = tenureType === 'MONTHLY_RENT' ? Math.max(0, won(input.monthlyRentMan)) : 0;
+    const financialWon = Math.max(0, won(input.financialMan));
+    const membershipWon = Math.max(0, won(input.membershipMan));
+    const recognizedDebtWon = Math.max(0, won(input.recognizedDebtMan));
+    const unrecognizedDebtWon = Math.max(0, won(input.unrecognizedDebtMan));
 
-    const npMonthlyWon = won(input.npMonthlyMan);
-    const otherIncomeWon = won(input.otherIncomeMan);
+    const npMonthlyWon = Math.max(0, won(input.npMonthlyMan));
+    const otherIncomeWon = Math.max(0, won(input.otherIncomeMan));
     const hasOccupationalPension = Boolean(input.hasOccupationalPension);
     const hasLuxuryCar = Boolean(input.hasLuxuryCar);
 
@@ -296,7 +312,7 @@ export function calculate(inputData, configInput, year = '2026') {
     // 2. 비과세종합저축 & 이자소득 계산
     const taxFreeLimitTotal = householdSize * (config.taxFreeAccount?.limitPerPerson || 50000000);
     const taxFreeUsedWon = Math.min(financialWon, taxFreeLimitTotal);
-    const interestRate = (Number(input.interestRatePct) || 0) / 100;
+    const interestRate = Math.max(0, parseFiniteNumber(input.interestRatePct, 0)) / 100;
     const annualInterestWon = financialWon * interestRate;
     const monthlyInterestWon = annualInterestWon / 12;
     const taxSavedYearlyWon = Math.round(taxFreeUsedWon * interestRate * (config.taxFreeAccount?.taxRateExempted || 0.154));
@@ -319,7 +335,7 @@ export function calculate(inputData, configInput, year = '2026') {
 
     const financialDebtDed = Math.min(remainingDebt, financialWon);
     remainingDebt -= financialDebtDed;
-    const financialBasicDed = lhCfg.livingReserveDeduction ?? 5000000;
+    const financialBasicDed = Math.max(0, parseFiniteNumber(lhCfg.livingReserveDeduction, 5000000));
     const financialNetWon = Math.max(0, financialWon - financialDebtDed - financialBasicDed);
     const financialMonthlyIncomeEq = Math.round(financialNetWon * rates.financialMonthly);
 
@@ -358,7 +374,7 @@ export function calculate(inputData, configInput, year = '2026') {
     // 5. 기초연금 계산 (보훈 참전명예수당은 기초연금 소득인정액 제외 · 보상금 잔액만 참고 반영)
     const bpLimit = isCouple ? bpCfg.coupleLimit : bpCfg.singleLimit;
     const bpPropertyBasicDed = bpCfg.basicPropertyDeduction?.[region] ?? 85000000;
-    const bpFinancialDed = bpCfg.financialDeduction ?? 20000000;
+    const bpFinancialDed = Math.max(0, parseFiniteNumber(bpCfg.financialDeduction, 20000000));
     const bpAnnualRate = bpCfg.annualConversionRate ?? 0.04;
 
     const bpPropertyBase = Math.max(
@@ -438,7 +454,7 @@ export function calculate(inputData, configInput, year = '2026') {
     const lhCashBenefitNetEst = Math.max(0, lhCashBenefitEst - bpDeductedWon);
 
     // 5-2. 주택연금(역모기지) 간이 모의 (자가 OWN 전용 · 기존 housingEstateWon 재사용)
-    const youngestAge = Math.max(55, Math.min(90, Number(input.youngestAge) || 65));
+    const youngestAge = Math.max(55, Math.min(90, parseFiniteNumber(input.youngestAge, 65)));
     const marketPriceWon = tenureType === 'OWN' ? housingEstateWon : 0;
     const housingPensionEstMonthly = tenureType === 'OWN'
         ? estimateHousingPensionMonthly(marketPriceWon, youngestAge)
@@ -550,7 +566,7 @@ export function calculate(inputData, configInput, year = '2026') {
         }
     }
 
-    const careGrade = Math.max(0, Math.min(5, Number(input.careGrade) || 0));
+    const careGrade = Math.max(0, Math.min(5, parseFiniteNumber(input.careGrade, 0)));
     const careLimitMonthly = config.longTermCare?.monthlyLimit?.[careGrade] ?? 0;
     const hasDementia = Boolean(input.hasDementia);
 
@@ -592,7 +608,14 @@ export function calculate(inputData, configInput, year = '2026') {
         propertyDeductionOrder: {
             housing: { base: housingBaseWon, debtDed: housingDebtDed, basicDed: housingBasicDed, net: housingNetWon, monthlyEq: housingMonthlyIncomeEq },
             general: { base: generalBaseWon, debtDed: generalDebtDed, net: generalNetWon, monthlyEq: generalMonthlyIncomeEq },
-            financial: { base: financialWon, debtDed: financialDebtDed, basicDed: financialBasicDed, net: financialNetWon, monthlyEq: financialMonthlyIncomeEq },
+            financial: {
+                base: financialWon,
+                debtDed: financialDebtDed,
+                basicDed: financialBasicDed,
+                net: financialNetWon,
+                monthlyEq: financialMonthlyIncomeEq,
+                appliedRate: rates.financialMonthly
+            },
             remainingDebtUnabsorbed: remainingDebt,
             unrecognizedDebtWon,
             jeonseDebtOverlapWarning
